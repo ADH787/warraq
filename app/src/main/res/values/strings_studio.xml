@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio">Settings</string>
+    <string name="ii_lookup_dictionary">Look up in dictionary</string>
+    <string name="ii_translate_word">Translate</string>
+    <string name="ii_lookup_speak">Speak</string>
+    <string name="ii_lookup_copy">Copy</string>
+    <string name="ii_lookup_saved">Saved to vocabulary</string>
+    <string name="ii_lookup_close">Close</string>
+    <string name="ii_book_open_error_title">Couldn\'t open this book</string>
+    <string name="ii_mark_underline">Underline</string>
+    <string name="ii_mark_highlight">Highlight</string>
+    <string name="ii_mark_strike">Strikethrough</string>
+    <string name="ii_color_picker">Color</string>
+    <string name="ii_ocr_epub_title">OCR Scan</string>
+    <string name="ii_settings_section">Material You &amp; new reader tools</string>
+    <string name="ii_settings_title">Librera ii Settings</string>
+    <string name="ii_settings_subtitle">Material You · reading · dictionaries · on-device AI</string>
+    <string name="ii_settings_appearance">Appearance: Material You, AMOLED, contrast, page and highlight colours</string>
+    <string name="ii_settings_reading">Reading Lab: EPUB typography, margins, zoom lock, edge brightness</string>
+    <string name="ii_settings_dict">Dictionaries &amp; translation: offline packs, lookup dictionary, translation engine</string>
+    <string name="ii_settings_vocab">Vocabulary &amp; flashcards: looked-up words, highlights, spaced repetition</string>
+    <string name="ii_settings_ocr">Arabic OCR (Waraqa, on-device): scanned PDFs &amp; images to text/EPUB</string>
+    <string name="ii_settings_tts">Arabic TTS: offline neural voices &amp; per-book TTS memory</string>
+    <string name="ii_settings_online">Online libraries: OPDS catalogs &amp; Arabic web libraries</string>
+    <string name="ii_settings_cloud">Cloud library: cloud folders &amp; WebDAV browser</string>
+    <string name="ii_settings_backup">Backup &amp; restore: full zip backup, WebDAV upload, auto-backup</string>
+    <string name="ii_settings_note">These pages extend Librera\'s own Preferences. Every original option (theme colours, profiles, folders, OPDS, Sync, reading modes) remains in the sections below.</string>
+    <string name="ii_ocr_open_title">OCR result</string>
+    <string name="ii_settings_open">Manage</string>
+    <string name="ii_row_appearance">Material You appearance, colours &amp; contrast</string>
+    <string name="ii_row_reading">Reading Lab: EPUB, margins, zoom lock &amp; gestures</string>
+    <string name="ii_row_dict">Dictionaries, offline packs &amp; translation</string>
+    <string name="ii_row_vocab">Vocabulary &amp; flashcards</string>
+    <string name="ii_row_ocr">Arabic OCR (Waraqa, on-device)</string>
+    <string name="ii_row_tts">Arabic TTS voices &amp; TTS memory</string>
+    <string name="ii_row_online">Online libraries (OPDS &amp; Arabic web)</string>
+    <string name="ii_row_cloud">Cloud library &amp; WebDAV browser</string>
+    <string name="ii_row_backup">Backup, restore &amp; cloud upload</string>
+</resources>

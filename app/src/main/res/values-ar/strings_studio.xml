@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio">الإعدادات</string>
+    <string name="ii_lookup_dictionary">ابحث في القاموس</string>
+    <string name="ii_translate_word">ترجمة</string>
+    <string name="ii_lookup_speak">نطق</string>
+    <string name="ii_lookup_copy">نسخ</string>
+    <string name="ii_lookup_saved">حُفظت في المفردات</string>
+    <string name="ii_lookup_close">إغلاق</string>
+    <string name="ii_book_open_error_title">تعذّر فتح هذا الكتاب</string>
+    <string name="ii_mark_underline">تسطير</string>
+    <string name="ii_mark_highlight">تظليل</string>
+    <string name="ii_mark_strike">يتوسطه خط</string>
+    <string name="ii_color_picker">اللون</string>
+    <string name="ii_ocr_epub_title">نص ممسوح ضوئيًا</string>
+    <string name="ii_settings_section">إعدادات Material You وأدوات القارئ الجديدة</string>
+    <string name="ii_settings_title">إعدادات لِيبـرِيرا ii</string>
+    <string name="ii_settings_subtitle">Material You · القراءة · القواميس · ذكاء على الجهاز</string>
+    <string name="ii_settings_appearance">المظهر: Material You، AMOLED، التباين، ألوان الصفحات والتظليل</string>
+    <string name="ii_settings_reading">مختبر القراءة: تنسيق EPUB، الهوامش، قفل التكبير، سطوع الحافة</string>
+    <string name="ii_settings_dict">القواميس والترجمة: حزم دون اتصال، قاموس البحث، محرك الترجمة</string>
+    <string name="ii_settings_vocab">المفردات والبطاقات التعليمية: الكلمات المبحوثة، التظليل، التكرار المتباعد</string>
+    <string name="ii_settings_ocr">التعرف الضوئي العربي (ورقة، على الجهاز): ملفات PDF الممسوحة والصور إلى نص/EPUB</string>
+    <string name="ii_settings_tts">الصوت العربي: أصوات عصبية دون اتصال وذاكرة القارئ الصوتي لكل كتاب</string>
+    <string name="ii_settings_online">المكتبات الإلكترونية: فهارس OPDS ومكتبات عربية على الويب</string>
+    <string name="ii_settings_cloud">مكتبة السحابة: مجلدات سحابية ومتصفح WebDAV</string>
+    <string name="ii_settings_backup">النسخ الاحتياطي والاستعادة: نسخة كاملة، رفع WebDAV، نسخ تلقائي</string>
+    <string name="ii_settings_note">هذه الصفحات تضيف إلى تفضيلات لِيبـرِيرا الأصلية. كل الخيارات القديمة (ألوان السمة، الملفات الشخصية، المجلدات، OPDS، المزامنة، أوضاع القراءة) باقية في الأقسام أدناه.</string>
+    <string name="ii_ocr_open_title">نتيجة التعرف الضوئي</string>
+    <string name="ii_settings_open">إدارة</string>
+    <string name="ii_row_appearance">مظهر Material You والألوان والتباين</string>
+    <string name="ii_row_reading">مختبر القراءة: EPUB والهوامش وقفل التكبير والإيماءات</string>
+    <string name="ii_row_dict">القواميس والحزم دون اتصال والترجمة</string>
+    <string name="ii_row_vocab">المفردات والبطاقات التعليمية</string>
+    <string name="ii_row_ocr">التعرف الضوئي العربي (ورقة، على الجهاز)</string>
+    <string name="ii_row_tts">أصوات عربية وذاكرة القارئ الصوتي</string>
+    <string name="ii_row_online">المكتبات الإلكترونية (OPDS والويب العربي)</string>
+    <string name="ii_row_cloud">مكتبة السحابة ومتصفح WebDAV</string>
+    <string name="ii_row_backup">النسخ الاحتياطي والاستعادة والرفع السحابي</string>
+</resources>

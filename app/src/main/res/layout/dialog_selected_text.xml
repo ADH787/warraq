@@ -1,0 +1,504 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- Selected text + speak actions -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="12dip"
+            android:paddingTop="2dip"
+            android:paddingRight="6dip"
+            android:paddingBottom="4dip">
+
+            <EditText
+                android:id="@+id/editText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@color/transparent"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:singleLine="false"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/readTTS"
+                android:layout_width="@dimen/wh_button_medium"
+                android:layout_height="@dimen/wh_button_medium"
+                android:adjustViewBounds="true"
+                android:background="@drawable/bg_clickable"
+                android:src="@drawable/glyphicons_186_volume_up"
+                android:tint="@color/tint_gray" />
+
+            <ImageView
+                android:id="@+id/readTTSNext"
+                android:layout_width="@dimen/wh_button_medium"
+                android:layout_height="@dimen/wh_button_medium"
+                android:layout_marginLeft="8dip"
+                android:layout_marginRight="5dip"
+                android:adjustViewBounds="true"
+                android:background="@drawable/bg_clickable"
+                android:src="@drawable/my_glyphicons_smileys_100_headphones_play"
+                android:tint="@color/tint_gray" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/lt_grey_alpha" />
+
+        <!-- Main quick actions: Copy, Dictionary and Translate side by side -->
+        <LinearLayout
+            android:id="@+id/iiQuickActions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingLeft="6dip"
+            android:paddingTop="6dip"
+            android:paddingRight="6dip"
+            android:paddingBottom="6dip">
+
+            <LinearLayout
+                android:id="@+id/onCopy"
+                android:layout_width="0dip"
+                android:layout_height="68dip"
+                android:layout_margin="4dip"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="6dip">
+
+                <ImageView
+                    android:layout_width="22dip"
+                    android:layout_height="22dip"
+                    android:src="@drawable/glyphicons_614_copy"
+                    android:tint="@color/tint_gray" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dip"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:singleLine="false"
+                    android:text="@string/copy"
+                    android:textSize="11.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/onIiiDictionary"
+                android:layout_width="0dip"
+                android:layout_height="68dip"
+                android:layout_margin="4dip"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="6dip">
+
+                <ImageView
+                    android:layout_width="22dip"
+                    android:layout_height="22dip"
+                    android:src="@drawable/glyphicons_589_book_open"
+                    android:tint="@color/tint_gray" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dip"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:singleLine="false"
+                    android:text="@string/ii_lookup_dictionary"
+                    android:textSize="11.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/onIiiTranslate"
+                android:layout_width="0dip"
+                android:layout_height="68dip"
+                android:layout_margin="4dip"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="6dip">
+
+                <ImageView
+                    android:layout_width="22dip"
+                    android:layout_height="22dip"
+                    android:src="@drawable/glyphicons_580_translate"
+                    android:tint="@color/tint_gray" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dip"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:singleLine="false"
+                    android:text="@string/ii_translate_word"
+                    android:textSize="11.5sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/lt_grey_alpha" />
+
+        <!-- Action rows -->
+        <LinearLayout
+            android:id="@+id/onAddToBookmark"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:drawable/list_selector_background"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="12dip"
+            android:paddingTop="8dip"
+            android:paddingBottom="8dip">
+
+            <ImageView
+                android:layout_width="22dip"
+                android:layout_height="22dip"
+                android:src="@drawable/glyphicons_73_bookmark"
+                android:tint="@color/tint_gray" />
+
+            <TextView
+                style="@style/textLink"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:paddingLeft="12dip"
+                android:singleLine="true"
+                android:text="@string/add_to_bookmark"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/onShare"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:drawable/list_selector_background"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="12dip"
+            android:paddingTop="8dip"
+            android:paddingBottom="8dip">
+
+            <ImageView
+                android:layout_width="22dip"
+                android:layout_height="22dip"
+                android:src="@drawable/glyphicons_578_share"
+                android:tint="@color/tint_gray" />
+
+            <TextView
+                style="@style/textLink"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:paddingLeft="12dip"
+                android:singleLine="true"
+                android:text="@string/share"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/onBookSearch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="12dip"
+            android:paddingTop="8dip"
+            android:paddingBottom="8dip">
+
+            <ImageView
+                android:layout_width="22dip"
+                android:layout_height="22dip"
+                android:src="@drawable/glyphicons_28_search"
+                android:tint="@color/tint_gray" />
+
+            <TextView
+                style="@style/textLink"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:paddingLeft="12dip"
+                android:singleLine="true"
+                android:text="@string/search_in_document"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/lt_grey_alpha" />
+
+        <LinearLayout
+            android:id="@+id/onGoogle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="12dip"
+            android:paddingTop="8dip"
+            android:paddingBottom="8dip">
+
+            <ImageView
+                android:layout_width="22dip"
+                android:layout_height="22dip"
+                android:src="@drawable/glyphicons_417_globe"
+                android:tint="@color/tint_gray" />
+
+            <TextView
+                style="@style/textLink"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:paddingLeft="12dip"
+                android:singleLine="true"
+                android:text="@string/web_search_google"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="12dip"
+            android:paddingTop="8dip"
+            android:paddingBottom="8dip">
+
+            <ImageView
+                android:layout_width="22dip"
+                android:layout_height="22dip"
+                android:src="@drawable/glyphicons_580_translate"
+                android:tint="@color/tint_gray" />
+
+            <TextView
+                android:id="@+id/onTranslate"
+                style="@style/textLink"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@android:drawable/list_selector_background"
+                android:gravity="center_vertical"
+                android:paddingLeft="12dip"
+                android:singleLine="true"
+                android:text="@string/web_dict_oxfort"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/lt_grey_alpha" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingLeft="8dip"
+            android:paddingTop="4dip"
+            android:paddingBottom="4dip"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/dictionaryLine"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/lt_grey_alpha" />
+
+        <!-- Mark bar at the bottom: Underline is the default, Highlight and Strike are the other options -->
+        <LinearLayout
+            android:id="@+id/iiMarkBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="6dip"
+            android:paddingTop="6dip"
+            android:paddingRight="6dip"
+            android:paddingBottom="6dip">
+
+            <LinearLayout
+                android:id="@+id/onUnderline"
+                android:layout_width="0dip"
+                android:layout_height="60dip"
+                android:layout_margin="3dip"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="5dip">
+
+                <ImageView
+                    android:layout_width="22dip"
+                    android:layout_height="22dip"
+                    android:src="@drawable/glyphicons_104_underline"
+                    android:tint="@color/tint_gray" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dip"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="@string/ii_mark_underline"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/onSelection"
+                android:layout_width="0dip"
+                android:layout_height="60dip"
+                android:layout_margin="3dip"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="5dip">
+
+                <ImageView
+                    android:layout_width="22dip"
+                    android:layout_height="22dip"
+                    android:src="@drawable/glyphicons_695_text_background"
+                    android:tint="@color/tint_gray" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dip"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="@string/ii_mark_highlight"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/onStrike"
+                android:layout_width="0dip"
+                android:layout_height="60dip"
+                android:layout_margin="3dip"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="5dip">
+
+                <ImageView
+                    android:layout_width="22dip"
+                    android:layout_height="22dip"
+                    android:src="@drawable/glyphicons_105_strikethrough"
+                    android:tint="@color/tint_gray" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dip"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="@string/ii_mark_strike"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/iiColorPicker"
+                android:layout_width="0dip"
+                android:layout_height="60dip"
+                android:layout_margin="3dip"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="5dip">
+
+                <View
+                    android:id="@+id/iiColorSwatch"
+                    android:layout_width="22dip"
+                    android:layout_height="22dip" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dip"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="@string/ii_color_picker"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/onRemoveMark"
+                android:layout_width="40dip"
+                android:layout_height="40dip"
+                android:layout_marginLeft="2dip"
+                android:background="@drawable/bg_clickable"
+                android:contentDescription="@string/close"
+                android:padding="8dip"
+                android:src="@drawable/glyphicons_17_bin"
+                android:tint="@color/tint_gray"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Hidden legacy containers kept for the existing annotation code paths -->
+        <LinearLayout
+            android:id="@+id/colorsLine"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/customsLayout"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/onAddCustom"
+            android:layout_width="@dimen/wh_button_small"
+            android:layout_height="@dimen/wh_button_small"
+            android:src="@drawable/glyphicons_371_plus"
+            android:tint="@color/tint_gray"
+            android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>
