@@ -821,7 +821,7 @@ public class DocumentWrapperUI {
                 return;
             }
             try {
-                com.foobnix.ii.core.ArabicTts.warmupConfig();
+                com.foobnix.ii.core.PhononEngine.warmup();
             } catch (Throwable ignored) {
             }
             if (!com.foobnix.tts.TTSEngine.get().isPlaying()) {

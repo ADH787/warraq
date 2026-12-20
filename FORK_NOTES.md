@@ -236,3 +236,22 @@ install over a build with the same key).
   Bookmarks and Contents moved into the top pill beside Day/Night and Settings, while Annotate,
   Go to page, Page layout, crop and fullscreen live in the gear sheet. The old zoom/pan/contrast
   glyphs are hidden from the scroll-mode top bar. Verified on Waydroid (468x832).
+
+
+## Latest: real Phonon TTS, voices, home fixes (supersedes earlier Piper/Sherpa notes)
+
+- **Speech engine replaced with Gradium Phonon** (https://github.com/gradium-ai/xn-ptts): the
+  old Sherpa-ONNX AAR, piper-phonemize, Kareem/Lessac/Nabra/Miro/Dii voices, CATT tashkeel and
+  their UI/downloaders were removed. The app now runs the official `phonon-tts` WebAssembly
+  runtime (Phonon inference, 24 kHz mono float PCM) in an off-screen WebView served from a
+  private local https origin; audio streams frame-by-frame into a native Android AudioTrack.
+- **Models**: Phonon 40m Arabic, German and English checkpoints (CC BY-NC 4.0, gated on Hugging
+  Face). The Phonon TTS settings screen stores the user's Hugging Face Read token only in app
+  preferences to download the checkpoints; models are loaded from app storage and never bundled
+  in the APK. Auto-language detection chooses ar/de/en from the text.
+- **Voices**: each installed Phonon model has a Voices dialog to import `.safetensors` voice
+  files (from Gradium Studio or the gradium/phonon-voices catalog), select the voice per
+  language, and remove imported voices. The selection is passed to Phonon's `addVoice`/`stream`
+  API (the default voice is built into the checkpoint).
+- **Home**: fresh launch now lands on the Recent tab; the Library title no longer wraps its last
+  letter; native AudioTrack playback fixed and verified for Arabic, English and German.

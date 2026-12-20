@@ -1156,10 +1156,10 @@ import java.util.concurrent.Executors;
         acquireWakeLock();
         mMediaSessionCompat.setActive(true);
         updatePlaybackState();
-        // Only when reading starts or resumes, not on every page it turns to by itself
-        if (!TTSEngine.get().isPlaying()) {
-            claimMediaButtons();
-        }
+        // The {@code claimMediaButtons()} silence-track workaround was removed: Waydroid's
+        // audio server keeps stopped static tracks allocated, so one per TTS start quickly
+        // exhausted its track slots and made every later AudioTrack (including Phonon) fail.
+        // The MediaSession is activated above; focus below is enough for headphone keys.
 
         if (!AppState.get().mixWithOtherApps) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

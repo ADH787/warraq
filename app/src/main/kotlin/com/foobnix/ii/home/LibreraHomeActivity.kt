@@ -124,7 +124,7 @@ class LibreraHomeActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         applySystemBarIcons(StudioPrefs.appearance())
-        val initialTab = intent.getIntExtra(EXTRA_TAB, 0).coerceIn(0, 3)
+        val initialTab = intent.getIntExtra(EXTRA_TAB, 1).coerceIn(0, 3)
         setContent {
             var appearance by remember { mutableStateOf(StudioPrefs.appearance()) }
             val tick = resumeTick.intValue
@@ -287,7 +287,7 @@ private fun SettingsHubScreen(onOpen: (StudioRoute) -> Unit) {
         HubRowItem(StudioRoute.DICTIONARY, "Dictionaries & translation", "Offline FreeDict packs, lookup dictionary, translation engine", Icons.Rounded.Translate),
         HubRowItem(StudioRoute.VOCAB, "Vocabulary & flashcards", "Dictionary and translated word collections, spaced repetition", Icons.Rounded.School),
         HubRowItem(StudioRoute.OCR, "Arabic OCR", "Waraqa v1 offline — scanned Arabic books to text / EPUB / text layer", Icons.Rounded.DocumentScanner),
-        HubRowItem(StudioRoute.TTS, "Neural TTS", "Piper offline voices: Arabic (MSA/Levantine/Gulf), English, French, Spanish, German, custom & per-book memory", Icons.Rounded.RecordVoiceOver),
+        HubRowItem(StudioRoute.TTS, "Phonon TTS", "Gradium Phonon offline voices: Arabic, German, English, auto language & per-book memory", Icons.Rounded.RecordVoiceOver),
         HubRowItem(StudioRoute.ONLINE, "Online libraries", "OPDS catalogs, Arabic web libraries, Z-Library login source", Icons.Rounded.Language),
         HubRowItem(StudioRoute.CLOUD, "Cloud library", "Cloud folders via Android + WebDAV browser", Icons.Rounded.Cloud),
         HubRowItem(StudioRoute.BACKUP, "Backup & restore", "Full zip backup, WebDAV upload, automatic backup", Icons.Rounded.Backup),

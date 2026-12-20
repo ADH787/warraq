@@ -1,8 +1,8 @@
 # Warraq ورّاق
 
-**Warraq** is a Material You fork of Librera Reader for Android (app id `com.warraq.app`), focused on Arabic reading: a clean expressive reader chrome, offline Piper/Sherpa-ONNX neural text-to-speech (Arabic + English bundled), full-book background OCR for scanned PDFs, live page colour/RGB theming, lock-zoom-to-margins and redesigned settings.
+**Warraq** is a Material You fork of Librera Reader for Android (app id `com.warraq.app`), focused on Arabic reading: a clean expressive reader chrome, offline Gradium Phonon neural text-to-speech (Arabic, German and English), full-book background OCR for scanned PDFs, live page colour/RGB theming, lock-zoom-to-margins and redesigned settings.
 
-- **Download APK:** [Latest release](https://github.com/ADH787/warraq/releases/latest) — `Warraq-10.3.0-material-you-arm64-release.apk` (arm64-v8a)
+- **Download APK:** [Latest release](https://github.com/ADH787/warraq/releases/latest) — `Warraq-10.3.0-material-you-arm64-release.apk` (arm64-v8a) and `...-x86_64-release.apk`
 - **Fork notes & features:** [FORK_NOTES.md](FORK_NOTES.md)
 - **Based on:** [LibreraReader](https://github.com/foobnix/LibreraReader) (GPLv3)
 

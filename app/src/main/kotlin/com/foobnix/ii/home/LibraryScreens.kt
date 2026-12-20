@@ -255,7 +255,14 @@ fun LibraryScreen(
         item(span = { GridItemSpan(2) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Library", style = Expressive.xwide(34.sp), color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        "Library",
+                        style = Expressive.xwide(28.sp),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Text("${books.size} book${if (books.size == 1) "" else "s"} · ${folders.size} folder${if (folders.size == 1) "" else "s"} · ${groups.size} group${if (groups.size == 1) "" else "s"}", style = Expressive.live(14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = { showFolders = true }) { Icon(Icons.Rounded.FolderOpen, contentDescription = "Library folders", tint = MaterialTheme.colorScheme.primary) }

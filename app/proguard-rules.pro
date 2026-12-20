@@ -116,10 +116,6 @@
 -keep class ai.onnxruntime.** { *; }
 -keepclasseswithmembernames,includedescriptorclasses class ai.onnxruntime.** { native <methods>; }
 
-# Sherpa-ONNX and piper-phonemize JNI classes and callbacks are looked up by name.
--keep class com.k2fsa.sherpa.onnx.** { *; }
--keepclasseswithmembernames,includedescriptorclasses class com.k2fsa.sherpa.onnx.** { native <methods>; }
--keep class com.github.csukuangfj.piper.phonemize.** { *; }
 
 # OpenCV Java API native methods and constants used from JNI / callbacks.
 -keep class org.opencv.** { *; }

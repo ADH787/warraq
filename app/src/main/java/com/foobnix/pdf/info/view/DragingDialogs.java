@@ -1906,7 +1906,7 @@ public class DragingDialogs {
                 // Preload the neural voice while the selection sheet is open so the first word
                 // or sentence is spoken promptly.
                 try {
-                    com.foobnix.ii.core.ArabicTts.warmupConfig();
+                    com.foobnix.ii.core.PhononEngine.warmup();
                 } catch (Throwable ignored) {
                 }
                 // The fork's Copy / Look up in dictionary / Translate quick actions replace the
@@ -2007,7 +2007,7 @@ public class DragingDialogs {
                         text = text.replace(TxtUtils.TTS_PAUSE, "");
 
                         try {
-                            com.foobnix.ii.core.ArabicTts.warmupConfig();
+                            com.foobnix.ii.core.PhononEngine.warmup();
                         } catch (Throwable ignored) {
                         }
                         Toast.makeText(controller.getActivity(), "Speaking…", Toast.LENGTH_SHORT).show();

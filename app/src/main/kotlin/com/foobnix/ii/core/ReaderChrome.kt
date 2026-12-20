@@ -127,7 +127,7 @@ object ReaderChrome {
         } catch (_: Throwable) {
         }
         try {
-            ArabicTts.warmupConfig()
+            PhononEngine.warmup()
         } catch (_: Throwable) {
         }
     }

@@ -351,10 +351,6 @@ android {
     }
 
     packagingOptions {
-        // sherpa-onnx static AAR ships an x86 libonnxruntime.so too; Waraqa uses the onnxruntime-android one
-        jniLibs {
-            pickFirsts += ['**/libonnxruntime.so']
-        }
         resources {
             excludes.addAll(
                     'META-INF/DEPENDENCIES',
@@ -394,8 +390,6 @@ dependencies {
     implementation(libs.onnxruntime.android)
     implementation(libs.opencv.android)
     implementation(libs.xz)
-    implementation files("libs/sherpa-onnx-2.0.4.aar")
-    implementation(libs.piper.phonemize)
     implementation(libs.commons.compress)
 
 

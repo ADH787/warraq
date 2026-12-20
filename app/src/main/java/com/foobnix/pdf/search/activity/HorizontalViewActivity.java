@@ -801,7 +801,7 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
                 // Play/pause reading aloud straight away; TTS settings moved to long-press
                 // and the gear card's Speech button.
                 try {
-                    com.foobnix.ii.core.ArabicTts.warmupConfig();
+                    com.foobnix.ii.core.PhononEngine.warmup();
                 } catch (Throwable ignored) {
                 }
                 if (!TTSEngine.get().isPlaying()) {

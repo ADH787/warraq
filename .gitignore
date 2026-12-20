@@ -35,3 +35,8 @@ google-services.*
 
 # Release APKs are attached to GitHub Releases, not committed
 /dist/
+
+# Upstream desktop builder, website docs and store metadata are not needed for the Android build
+/Builder/
+/docs/
+/fastlane/

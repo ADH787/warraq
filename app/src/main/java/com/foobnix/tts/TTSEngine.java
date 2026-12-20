@@ -810,13 +810,13 @@ public class TTSEngine {
         // English ship bundled; French/Spanish/German and custom Piper voices are downloads.
         // There is no fallback to the old Android system TTS.
         if (LocalTts.isActive()) {
-            LOG.d(TAG, "speek: built-in Arabic neural voice");
+            LOG.d(TAG, "speek: Phonon voice");
             if (AppState.get().ttsSpeed == 0.0f) {
                 AppState.get().ttsSpeed = 0.01f;
             }
             localSpeaking = true;
             LocalTts.stop();
-            LocalTts.speak(text.split(TxtUtils.TTS_PAUSE), AppSP.get().lastBookParagraph, AppState.get().ttsSpeed, new LocalTts.Listener() {
+            LocalTts.speak(text.split(TxtUtils.TTS_PAUSE), AppSP.get().lastBookParagraph, StudioPrefs.INSTANCE.getTtsRate(), new LocalTts.Listener() {
                 @Override public void onStart(int index) {
                     UtteranceProgressListener l = localListener;
                     if (l != null) {

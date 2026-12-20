@@ -2,22 +2,21 @@ package com.foobnix.ii.core
 
 import android.os.Handler
 import android.os.Looper
+import android.widget.Toast
 import com.foobnix.LibreraApp
 import com.foobnix.android.utils.LOG
 import com.foobnix.android.utils.TxtUtils
 import com.foobnix.ii.data.StudioPrefs
-import com.k2fsa.sherpa.onnx.GeneratedAudio
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
- * In-process playback for the built-in Arabic neural voices (Sherpa-ONNX / Piper).
+ * In-process speech powered by Gradium Phonon (gradium-ai/xn-ptts).
  *
- * TTSEngine hands it the same TTS_PAUSE-separated sentence list Android TextToSpeech gets; it
- * synthesizes each sentence on a worker thread, plays the float PCM through AudioTrack and
- * reports the same utterance ids (Finished<i> / LirbiReader) so highlighting, sentence memory
- * and page turns in TTSService work unchanged.
- *
- * Synthesis of the next chunk runs ahead while the current chunk is playing, so a page reads
- * continuously instead of pausing for synthesis between every sentence.
+ * TTSEngine hands it the TTS_PAUSE-separated sentence list; LocalTts splits that into short
+ * chunks, asks [PhononEngine] to synthesize and play each one through Phonon's WebAssembly
+ * runtime, and reports the same utterance ids (Finished<i> / LirbiReader) so highlighting,
+ * sentence memory and page turns in TTSService work unchanged.
  */
 object LocalTts {
     interface Listener {
@@ -30,45 +29,36 @@ object LocalTts {
     private data class SpeechChunk(val partIndex: Int, val text: String, val first: Boolean, val last: Boolean)
 
     private val main = Handler(Looper.getMainLooper())
-    private val player = PcmPlayer()
     private val lock = Any()
     @Volatile private var generation = 0
     @Volatile private var worker: Thread? = null
     @Volatile private var playing = false
 
+    /** Phonon is the only speech engine; missing models surface as a clear error/toast. */
     @JvmStatic
-    fun isActive(): Boolean {
-        return try {
-            StudioPrefs.ttsEngine == "sherpa" && TtsVoices.isInstalled(StudioPrefs.ttsVoiceId)
-        } catch (t: Throwable) {
-            false
-        }
-    }
+    fun isActive(): Boolean = true
 
-    /** True when the built-in engine has an installed neural voice matching this text. */
+    /** True when a Phonon model is installed for the language of this text. */
     @JvmStatic
-    fun canSpeakText(text: String): Boolean {
-        return try {
-            if (StudioPrefs.ttsEngine != "sherpa") false
-            else if (StudioPrefs.ttsAutoLanguage) TtsVoices.resolveVoiceForText(text) != null
-            else TtsVoices.isInstalled(StudioPrefs.ttsVoiceId)
-        } catch (_: Throwable) {
-            false
-        }
-    }
+    fun canSpeakText(text: String): Boolean = PhononModels.resolveLang(text) != null
 
     @JvmStatic
-    fun isPlaying(): Boolean = playing || player.isPlaying()
+    fun isPlaying(): Boolean = playing
 
     @JvmStatic
     fun stop() {
         synchronized(lock) {
             generation++
             playing = false
-            player.stop()
             worker?.interrupt()
             worker = null
         }
+        PhononEngine.stop()
+    }
+
+    @JvmStatic
+    fun warmup() {
+        try { PhononEngine.warmup() } catch (_: Throwable) {}
     }
 
     @JvmStatic
@@ -77,7 +67,6 @@ object LocalTts {
         val myGen: Int
         synchronized(lock) { myGen = ++generation }
         playing = true
-        val selectedVoice = StudioPrefs.ttsVoiceId
         val speed = rate.coerceIn(0.5f, 2.5f)
 
         // Flatten sentence parts into small synthesis chunks (each OCR line or sentence piece).
@@ -87,7 +76,6 @@ object LocalTts {
             if (big.isEmpty()) continue
             if (big.length == 1 && !Character.isLetterOrDigit(big[0])) continue
             if (big.contains(TxtUtils.TTS_SKIP)) continue
-            // strip control markers the system engine understands but the neural reader should not speak
             big = big.replace(TxtUtils.TTS_STOP, " ").replace(TxtUtils.TTS_NEXT, " ")
             val clean = big.replace(TxtUtils.TTS_PAUSE, " ").trim()
             if (clean.isEmpty() || clean.none { it.isLetterOrDigit() }) continue
@@ -103,52 +91,48 @@ object LocalTts {
         }
 
         val t = Thread {
-            val exec = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
-                Thread(r, "librera-local-tts-synth").apply { isDaemon = true }
-            }
             try {
-                fun submit(idx: Int) = exec.submit<GeneratedAudio> {
-                    val text = items[idx].text
-                    val voiceForChunk = if (StudioPrefs.ttsAutoLanguage) {
-                        TtsVoices.resolveVoiceForText(text) ?: selectedVoice
-                    } else selectedVoice
-                    ArabicTts.synthesize(text, speed, voiceForChunk)
+                if (PhononModels.installedLangs().isEmpty()) {
+                    throw IllegalStateException("No Phonon voice installed. Download Arabic, German or English in Settings → Phonon TTS.")
                 }
-
-                var nextFuture = submit(0)
-                for (idx in items.indices) {
+                for ((idx, item) in items.withIndex()) {
                     if (myGen != generation) return@Thread
-                    val item = items[idx]
-                    val future = nextFuture
-                    val audio: GeneratedAudio = try {
-                        future.get()
-                    } catch (e: java.util.concurrent.ExecutionException) {
-                        throw (e.cause ?: e)
-                    }
-                    if (myGen != generation) return@Thread
-                    // Start synthesizing the following chunk before this one starts playing.
-                    if (idx + 1 < items.size) nextFuture = submit(idx + 1)
-
-                    val done = java.util.concurrent.CountDownLatch(1)
-                    player.play(audio, {
-                        if (item.first) main.post { if (myGen == generation) listener.onStart(item.partIndex) }
-                    }, {
-                        main.post { if (myGen == generation && item.last) listener.onDone(item.partIndex) }
-                        done.countDown()
-                    })
-                    // wait for this chunk to finish (or stop() to cancel)
-                    while (myGen == generation && done.count > 0) {
+                    val lang = PhononModels.resolveLang(item.text)
+                        ?: throw IllegalStateException("No Phonon voice installed for this language")
+                    val token = "$myGen-$idx"
+                    val latch = CountDownLatch(1)
+                    var failure: String? = null
+                    PhononEngine.speakChunk(
+                        token = token,
+                        lang = lang,
+                        text = item.text,
+                        rate = speed,
+                        partIndex = item.partIndex,
+                        first = item.first,
+                        last = item.last,
+                        onStart = {
+                            if (myGen == generation && item.first) {
+                                main.post { if (myGen == generation) { try { listener.onStart(item.partIndex) } catch (e: Throwable) { LOG.e(e) } } }
+                            }
+                        },
+                        onDone = {
+                            if (myGen == generation && item.last) {
+                                main.post { if (myGen == generation) { try { listener.onDone(item.partIndex) } catch (e: Throwable) { LOG.e(e) } } }
+                            }
+                            latch.countDown()
+                        },
+                        onError = { msg -> failure = msg; latch.countDown() },
+                    )
+                    while (latch.count > 0L) {
+                        if (myGen != generation) return@Thread
                         try {
-                            if (done.await(100, java.util.concurrent.TimeUnit.MILLISECONDS)) break
+                            if (latch.await(100, TimeUnit.MILLISECONDS)) break
                         } catch (e: InterruptedException) {
                             return@Thread
                         }
-                        if (!player.isPlaying() && done.count > 0) {
-                            // playback thread ended without callback (error / stop)
-                            try { Thread.sleep(30) } catch (e: InterruptedException) { return@Thread }
-                        }
                     }
                     if (myGen != generation) return@Thread
+                    failure?.let { throw IllegalStateException(it) }
                 }
                 if (myGen == generation) {
                     playing = false
@@ -164,13 +148,15 @@ object LocalTts {
                 LOG.e(e)
                 if (myGen == generation) {
                     playing = false
-                    main.post { if (myGen == generation) listener.onError(e.message ?: e.javaClass.simpleName) }
+                    val msg = e.message ?: e.javaClass.simpleName
+                    if (msg.contains("Phonon voice installed", true) || msg.contains("Download", true)) {
+                        main.post { try { Toast.makeText(LibreraApp.context, msg, Toast.LENGTH_LONG).show() } catch (_: Throwable) {} }
+                    }
+                    main.post { if (myGen == generation) listener.onError(msg) }
                 }
-            } finally {
-                exec.shutdownNow()
             }
         }
-        t.name = "librera-local-tts"
+        t.name = "librera-phonon-tts"
         worker = t
         t.start()
     }

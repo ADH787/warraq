@@ -191,7 +191,7 @@ private fun SettingsIndexScreen(onOpen: (StudioRoute) -> Unit) {
         SettingsItem(StudioRoute.DICTIONARY, "Dictionaries & translation", "Offline packs, lookup dictionary, translation engine", Icons.Rounded.Translate),
         SettingsItem(StudioRoute.VOCAB, "Vocabulary & flashcards", "Dictionary & translated word collections, highlights, flashcards", Icons.Rounded.School),
         SettingsItem(StudioRoute.OCR, "Arabic OCR", "Waraqa v1 offline — scanned Arabic books to text/EPUB", Icons.Rounded.DocumentScanner),
-        SettingsItem(StudioRoute.TTS, "Neural TTS", "Piper offline voices: Arabic (MSA/Levantine/Gulf), English, French, Spanish, German, custom, auto language", Icons.Rounded.RecordVoiceOver),
+        SettingsItem(StudioRoute.TTS, "Phonon TTS", "Gradium Phonon offline voices: Arabic, German, English · auto language · per-book memory", Icons.Rounded.RecordVoiceOver),
         SettingsItem(StudioRoute.ONLINE, "Online libraries", "OPDS catalogs, Arabic web libraries & Z-Library login source", Icons.Rounded.Language),
         SettingsItem(StudioRoute.CLOUD, "Cloud library", "Cloud folders via Android + WebDAV browser", Icons.Rounded.Cloud),
         SettingsItem(StudioRoute.BACKUP, "Backup & restore", "Full zip backup, WebDAV upload, automatic backup", Icons.Rounded.Backup),

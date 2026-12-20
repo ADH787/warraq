@@ -70,7 +70,6 @@ lifecycleRuntime="2.11.0"
 coroutines="1.11.0"
 onnxruntime="1.32.0"
 opencv="4.14.0"
-piperPhonemize="v1.6.1"
 xz="1.13"
 commonsCompress="1.28.0"
 workRuntime="2.12.0"
@@ -108,7 +107,6 @@ onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android"
 opencv-android = { module = "org.opencv:opencv", version.ref = "opencv" }
 xz = { module = "org.tukaani:xz", version.ref = "xz" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
-piper-phonemize = { module = "com.github.csukuangfj.piper-phonemize:piper-phonemize", version.ref = "piperPhonemize" }
 
 appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 # EdgeToEdge.enable() sets the window's cut-out mode itself from 1.9 on (appcompat alone brings 1.8)

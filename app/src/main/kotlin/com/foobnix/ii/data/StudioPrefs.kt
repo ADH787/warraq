@@ -12,8 +12,6 @@ import com.foobnix.ii.ui.theme.ThemeMode
  * intact while all of Librera's existing options stay where they were.
  */
 object StudioPrefs {
-    const val DEFAULT_VOICE_ID = "ar_JO-kareem-medium-int8"
-    fun normalizeVoiceId(id: String): String = if (id == "ar_JO-kareem-medium" || id.isBlank()) DEFAULT_VOICE_ID else id
 
     const val NAME = "librera_ii_studio"
 
@@ -23,13 +21,10 @@ object StudioPrefs {
     fun init(context: Context) {
         appContext = context.applicationContext
         try {
-            // Migration to the offline neural engine + bundled Kareem voice: earlier builds
-            // defaulted to "system", which on many phones either had no Arabic voice or waited
-            // several seconds on an online/cloud engine. One-time so an explicit later choice
-            // of System TTS is kept.
+            // Phonon is the only engine now; keep the old key clean for upgrades.
             val p = sp()
-            if (!p.getBoolean("tts_sherpa_default_v1", false)) {
-                p.edit().putString("tts_engine", "sherpa").putBoolean("tts_sherpa_default_v1", true).apply()
+            if (!p.getBoolean("tts_phonon_default_v1", false)) {
+                p.edit().putString("tts_engine", "phonon").putBoolean("tts_phonon_default_v1", true).apply()
             }
             // Do not disable selection translation globally via remember-dictionary any more.
             if (p.getBoolean("disable_remember_dict_v1", false) == false) {
@@ -113,11 +108,6 @@ object StudioPrefs {
     var customWebLibraries: String
         get() = sp().getString("custom_web_libs", "[]") ?: "[]"
         set(v) = sp().edit().putString("custom_web_libs", v).apply()
-
-    /** JSON list of user-added TTS voices (id, title, subtitle, url, bytes, kind, dialect). */
-    var customTtsVoices: String
-        get() = sp().getString("custom_tts_voices", "[]") ?: "[]"
-        set(v) = sp().edit().putString("custom_tts_voices", v).apply()
 
     // ---------------------------------------------------------------- reader / gestures / margins
     /** Show the old recent-books carousel above the reader footer. Off by default for a clean reading page. */
@@ -210,29 +200,34 @@ object StudioPrefs {
         get() = sp().getString("libre_key", "") ?: ""
         set(v) = sp().edit().putString("libre_key", v).apply()
 
-    // ---------------------------------------------------------------- TTS
-    /**
-     * The built-in Piper / Sherpa-ONNX neural engine is the only TTS engine now; the old Android
-     * system TextToSpeech option was removed. Kept as a property so existing callers compile.
-     */
+    // ---------------------------------------------------------------- Phonon TTS
+    /** Compatibility string: the app has a single TTS engine now, Gradium Phonon. */
     var ttsEngine: String
-        get() = "sherpa"
-        set(v) = sp().edit().putString("tts_engine", "sherpa").apply()
+        get() = "phonon"
+        set(v) = sp().edit().putString("tts_engine", "phonon").apply()
 
+    /** Preferred Phonon language: "auto" (detect from text) or "ar"/"de"/"en". */
+    var phononLang: String
+        get() = sp().getString("phonon_lang", "auto") ?: "auto"
+        set(v) = sp().edit().putString("phonon_lang", v).apply()
+
+    /** User's Hugging Face read token for gated Phonon 40m models; stored only on device. */
+    var phononHfToken: String
+        get() = sp().getString("phonon_hf_token", "") ?: ""
+        set(v) = sp().edit().putString("phonon_hf_token", v.trim()).apply()
+
+    /** Selected Phonon voice name for a language ("default" = the checkpoint's own voice). */
+    fun phononVoice(lang: String): String =
+        sp().getString("phonon_voice_${lang.lowercase()}", "default")?.takeIf { it.isNotBlank() } ?: "default"
+
+    fun setPhononVoice(lang: String, voice: String) {
+        sp().edit().putString("phonon_voice_${lang.lowercase()}", voice.ifBlank { "default" }).apply()
+    }
+
+    /** Kept so saved TTS memories/UI keep a stable model id (language code or "auto"). */
     var ttsVoiceId: String
-        get() {
-            val id = normalizeVoiceId(sp().getString("tts_voice", DEFAULT_VOICE_ID) ?: DEFAULT_VOICE_ID)
-            // If the remembered voice was deleted or a custom pack is gone, fall back to the
-            // bundled Kareem voice instead of silently failing TTS.
-            return try {
-                if (com.foobnix.ii.core.TtsVoices.isInstalled(id)) id
-                else if (com.foobnix.ii.core.TtsVoices.isInstalled(DEFAULT_VOICE_ID)) DEFAULT_VOICE_ID
-                else id
-            } catch (_: Throwable) {
-                id
-            }
-        }
-        set(v) = sp().edit().putString("tts_voice", normalizeVoiceId(v)).apply()
+        get() = phononLang
+        set(v) = sp().edit().putString("phonon_lang", v).apply()
 
     var ttsMemory: Boolean
         get() = sp().getBoolean("tts_memory", true)
@@ -242,18 +237,22 @@ object StudioPrefs {
         get() = sp().getFloat("tts_rate", 1f)
         set(v) = sp().edit().putFloat("tts_rate", v.coerceIn(0.5f, 2.5f)).apply()
 
+    /** Kept for older UI/settings; Phonon 40m controls rate with duration_delta. */
     var ttsPitch: Float
         get() = sp().getFloat("tts_pitch", 1f)
         set(v) = sp().edit().putFloat("tts_pitch", v.coerceIn(0.5f, 2f)).apply()
 
+    /** ONNX threads for on-device OCR (kept under the old preference key for compatibility). */
     var sherpaThreads: Int
         get() = sp().getInt("sherpa_threads", 2)
         set(v) = sp().edit().putInt("sherpa_threads", v.coerceIn(1, 8)).apply()
 
-    /** Vocalize plain Arabic with the CATT tashkeel model before neural TTS (better MSA pronunciation). */
-    var ttsTashkeel: Boolean
-        get() = sp().getBoolean("tts_tashkeel", true)
-        set(v) = sp().edit().putBoolean("tts_tashkeel", v).apply()
+    fun normalizeVoiceId(id: String): String = when (id) {
+        "ar_JO-kareem-medium-int8", "ar_JO-kareem-medium", "nabra-msa-int8", "ar" -> "ar"
+        "en_US-lessac-medium-int8", "en", "en_GB-alan-medium-int8" -> "en"
+        "de_DE-thorsten-medium-int8", "de" -> "de"
+        else -> id
+    }
 
     // ---------------------------------------------------------------- OCR
     var ocrEngine: String

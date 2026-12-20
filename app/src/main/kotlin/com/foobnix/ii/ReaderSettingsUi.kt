@@ -114,7 +114,6 @@ import com.foobnix.pdf.search.activity.HorizontalViewActivity
 import com.foobnix.tts.TTSEngine
 import com.foobnix.tts.TTSNotification
 import com.foobnix.tts.TTSService
-import com.foobnix.tts.TtsVoicePicker
 import org.ebookdroid.BookType
 import org.ebookdroid.droids.foliate.codec.FoliateContext
 import org.ebookdroid.droids.foliate.codec.FoliateDocument
@@ -889,7 +888,7 @@ private fun ReaderSettingsPanel(
                 CardGroup {
                     ToolRow(
                         title = "Speech settings",
-                        summary = "Engine, offline Piper neural voices, speed, highlight, pause, playback controls",
+                        summary = "Phonon offline voices, speed, highlight, pause, playback controls",
                         icon = Icons.Rounded.RecordVoiceOver, tint = Tint.PRIMARY,
                         onClick = { mode = 1 },
                     )
@@ -964,31 +963,31 @@ private fun TtsPanel(activity: Activity, controller: DocumentController, anchor:
     var pauseMs by remember { mutableFloatStateOf(st.ttsPauseDuration.toFloat()) }
     var highlight by remember { mutableStateOf(st.isTTSHighlightReading) }
     var buttons by remember { mutableStateOf(st.isShowTtsPageControls) }
-    var tashkeel by remember { mutableStateOf(StudioPrefs.ttsTashkeel) }
     var showVoices by remember { mutableStateOf(false) }
-    val selectedVoice = StudioPrefs.ttsVoiceId
+    val selected = StudioPrefs.phononLang
 
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        ToolScaffold(title = "Speech", subtitle = "Text-to-speech · Piper neural voices offline", onBack = onClose) {
+        ToolScaffold(title = "Speech", subtitle = "Text-to-speech · Gradium Phonon (xn-ptts), offline", onBack = onClose) {
             item {
                 CardGroup {
                     ToolRow(
-                        title = "Active voice",
-                        summary = com.foobnix.ii.core.TtsVoices.pack(selectedVoice)?.title ?: selectedVoice,
+                        title = "Phonon voice",
+                        summary = com.foobnix.ii.core.PhononModels.displayName(selected),
                         icon = Icons.Rounded.RecordVoiceOver,
                         onClick = { showVoices = true },
                         trailing = { TonalPill("Choose") },
                     )
                 }
             }
-            item { Hint("Piper / Sherpa-ONNX neural voices offline — Arabic & English are bundled, French, Spanish and German plus custom voices are downloadable in Settings → Neural TTS.") }
+            item { Hint("Phonon 40m models for Arabic, German and English run on-device in the official phonon-tts WebAssembly runtime. Download models and set your Hugging Face Read token in Settings → Phonon TTS.") }
             item {
                 BigSlider(
                     title = "Speed", value = speed, valueRange = 0.5f..2.5f, steps = 19,
                     icon = Icons.Rounded.RecordVoiceOver,
                     onValueChange = { v -> speed = v; st.ttsSpeed = v; StudioPrefs.ttsRate = v },
+                    onFinished = { try { com.foobnix.ii.core.PhononEngine.warmup(null, speed) } catch (_: Throwable) {} },
                     trailingValue = String.format(java.util.Locale.US, "%.2f×", speed),
                 )
             }
@@ -1004,8 +1003,6 @@ private fun TtsPanel(activity: Activity, controller: DocumentController, anchor:
                 CardGroup {
                     SwitchRow("Highlight the sentence being read", highlight, { highlight = it; st.isTTSHighlightReading = it }, icon = Icons.Rounded.RecordVoiceOver)
                     SwitchRow("Show TTS buttons on the page", buttons, { buttons = it; st.isShowTtsPageControls = it }, icon = Icons.Rounded.RecordVoiceOver)
-                    SwitchRow("Diacritize Arabic before speaking (CATT)", tashkeel, { tashkeel = it; StudioPrefs.ttsTashkeel = it }, icon = Icons.Rounded.RecordVoiceOver,
-                        summary = "Needs the tashkeel model from Settings → Neural TTS.")
                 }
             }
             item {
@@ -1032,8 +1029,8 @@ private fun TtsPanel(activity: Activity, controller: DocumentController, anchor:
             item {
                 CardGroup {
                     ToolRow(
-                        title = "Full TTS settings & memory",
-                        summary = "Voices, downloads, tashkeel model, per-book TTS memory",
+                        title = "Full Phonon TTS settings & memory",
+                        summary = "Arabic / German / English Phonon 40m models, Hugging Face token, speech rate, per-book TTS memory",
                         icon = Icons.Rounded.Tune,
                         onClick = { onClose(); try { LibreraSettingsActivity.start(activity, StudioRoute.TTS) } catch (_: Throwable) {} },
                     )
@@ -1043,32 +1040,47 @@ private fun TtsPanel(activity: Activity, controller: DocumentController, anchor:
         }
 
         if (showVoices) {
-            val packs = com.foobnix.ii.core.TtsVoices.allPacks()
+            val models = com.foobnix.ii.core.PhononModels.ALL
             AlertDialog(
                 onDismissRequest = { showVoices = false },
-                title = { Text("Arabic voice") },
+                title = { Text("Phonon voice language") },
                 text = {
                     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(20.dp)) {
                         LazyColumn(Modifier.heightIn(max = 380.dp)) {
-                            items(packs.size) { idx ->
-                                val p = packs[idx]
-                                val installed = com.foobnix.ii.core.TtsVoices.isInstalled(p.id)
-                                val selected = installed && p.id == selectedVoice
+                            items(models.size) { idx ->
+                                val m = models[idx]
+                                val installed = com.foobnix.ii.core.PhononModels.isInstalled(m.lang)
+                                val active = m.lang == selected
+                                val auto = selected == com.foobnix.ii.core.PhononModels.LANG_AUTO
                                 Row(
-                                    Modifier.fillMaxWidth().clickable(enabled = installed) {
-                                        if (installed) {
-                                            StudioPrefs.ttsVoiceId = p.id
-                                            StudioPrefs.ttsEngine = "sherpa"
-                                            showVoices = false
-                                        }
+                                    Modifier.fillMaxWidth().clickable(enabled = installed || !auto) {
+                                        StudioPrefs.phononLang = if (installed) m.lang else com.foobnix.ii.core.PhononModels.LANG_AUTO
+                                        try { com.foobnix.ii.core.PhononEngine.warmup(null, speed) } catch (_: Throwable) {}
+                                        showVoices = false
                                     }.padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(p.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                        Text(if (installed) (if (selected) "Selected" else "Installed") else "Not downloaded — ${p.subtitle}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(m.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            if (installed) (if (active) "Selected" else "Installed offline") else "Not downloaded — open Phonon TTS settings",
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
-                                    if (selected) Text("✓", color = MaterialTheme.colorScheme.primary)
+                                    if (active) Text("✓", color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            item {
+                                Row(
+                                    Modifier.fillMaxWidth().clickable {
+                                        StudioPrefs.phononLang = com.foobnix.ii.core.PhononModels.LANG_AUTO
+                                        showVoices = false
+                                    }.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Auto detect from the text", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                    if (selected == com.foobnix.ii.core.PhononModels.LANG_AUTO) Text("✓", color = MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }
