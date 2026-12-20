@@ -353,6 +353,12 @@ import java.util.concurrent.Executors;
         TTSEngine.get()
                  .stop(null);
 
+        // Starting from the reader's play button begins at the top of the current page unless
+        // this page has a saved TTS session to resume from. Without this, an old paragraph index
+        // from a previous page/book could make reading start in the middle of a page.
+        AppSP.get().lastBookParagraph = 0;
+        AppSP.get().lastBookParagraphAnchor = null;
+        AppSP.get().lastBookParagraphAnchorPage = -1;
         // ii fork: resume this book's own TTS session (voice, rate, sentence) when enabled
         try {
             if (StudioPrefs.INSTANCE.getTtsMemory()) {
@@ -1225,10 +1231,10 @@ import java.util.concurrent.Executors;
                                 }
                                 if (ocrWordsCount > existingWords || words == null || words.length == 0) {
                                     if (TxtUtils.isNotEmpty(ocrHtml)) {
-                                        // One OCR line per paragraph: turn </p> into TTS pauses so the
-                                        // neural voice starts speaking after one line instead of waiting
-                                        // for the whole scanned page to synthesize.
-                                        pageHTML = ocrHtml.replace("</p>", "</p><pause>");
+                                        // OCR lines are layout fragments, not sentence boundaries: join
+                                        // them with spaces so sentences that wrap across lines are read
+                                        // continuously by Phonon/system TTS instead of restarting per line.
+                                        pageHTML = ocrHtml;
                                     }
                                     if (ocrWords != null) {
                                         words = ocrWords;

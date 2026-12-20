@@ -1428,13 +1428,13 @@ public class DocumentWrapperUI {
         View.OnClickListener onSeekPageClick = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Dialogs.showDeltaPage(anchor, dc, dc.getCurentPageFirst1(), updateUIRunnable);
+                com.foobnix.ii.ReaderSettingsUi.showGoToPage(a, dc, updateUIRunnable);
             }
         };
         View.OnLongClickListener onSeekPageLong = new View.OnLongClickListener() {
             @Override
             public boolean onLongClick(View v) {
-                Dialogs.showDeltaPage(anchor, dc, dc.getCurentPageFirst1(), updateUIRunnable);
+                com.foobnix.ii.ReaderSettingsUi.showGoToPage(a, dc, updateUIRunnable);
                 return true;
             }
         };
@@ -2585,23 +2585,8 @@ public class DocumentWrapperUI {
 
         @Override
         public void onClick(final View v) {
-            ShareDialog.show(a, dc.getCurrentBook(), new Runnable() {
-
-                @Override
-                public void run() {
-                    if (dc.getCurrentBook().delete()) {
-                        TempHolder.listHash++;
-                        AppDB.get().deleteBy(dc.getCurrentBook().getPath());
-                        dc.getActivity().finish();
-                    }
-                }
-            }, dc.getCurentPage() - 1, dc, new Runnable() {
-
-                @Override
-                public void run() {
-                    hideShow();
-
-                }
+            com.foobnix.ii.ReaderSettingsUi.showReaderMenu(a, dc, new Runnable() {
+                @Override public void run() { hideShow(); }
             });
             Keyboards.hideNavigation(a);
             hideAds();

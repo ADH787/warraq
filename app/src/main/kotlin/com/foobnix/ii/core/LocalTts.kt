@@ -34,9 +34,9 @@ object LocalTts {
     @Volatile private var worker: Thread? = null
     @Volatile private var playing = false
 
-    /** Phonon is the only speech engine; missing models surface as a clear error/toast. */
+    /** True when the built-in Phonon engine is selected (the Android/Google system TTS is optional). */
     @JvmStatic
-    fun isActive(): Boolean = true
+    fun isActive(): Boolean = StudioPrefs.ttsEngine == "phonon"
 
     /** True when a Phonon model is installed for the language of this text. */
     @JvmStatic

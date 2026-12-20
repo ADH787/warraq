@@ -5,6 +5,10 @@ package com.foobnix.ii.home
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -155,7 +159,6 @@ private data class LibraryLoad(
 )
 
 private val SORTS = listOf(
-    SortChoice("Recent", SORT_BY.RECENT_TIME, false),
     SortChoice("Title", SORT_BY.TITLE, true),
     SortChoice("Author", SORT_BY.AUTHOR, true),
     SortChoice("Size", SORT_BY.SIZE, false),
@@ -175,7 +178,6 @@ fun LibraryScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var sortIdx by rememberSaveable { mutableIntStateOf(0) }
     var books by remember { mutableStateOf<List<FileMeta>>(emptyList()) }
-    var recentBook by remember { mutableStateOf<FileMeta?>(null) }
     var loading by remember { mutableStateOf(true) }
     var localTick by remember { mutableIntStateOf(0) }
     var folders by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -217,6 +219,39 @@ fun LibraryScreen(
         }
     }
 
+    fun scanAllStorage() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+                try {
+                    ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}")))
+                } catch (_: Throwable) {
+                    ctx.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                }
+                status = "Allow all-files access, then tap Scan all storage again."
+                return
+            }
+            val roots = LinkedHashSet<String>()
+            roots.add(Environment.getExternalStorageDirectory().absolutePath)
+            try { roots.addAll(ExtUtils.getAllExternalStorages(ctx)) } catch (_: Throwable) {}
+            for (root in roots) {
+                try { PrefDialogs.addSearchPath(ctx, root) } catch (_: Throwable) {}
+            }
+            BookCSS.get().save(ctx)
+            AppProfile.save(ctx)
+            SearchAllBooksWorker.run(ctx)
+            TempHolder.listHash++
+            localTick++
+            onLibraryChanged()
+            status = "Scanning all storage for readable books…"
+            scope.launch {
+                delay(2500); localTick++; onLibraryChanged()
+                delay(5000); localTick++; onLibraryChanged()
+            }
+        } catch (t: Throwable) {
+            status = "Could not start full storage scan: ${t.message}"
+        }
+    }
+
     LaunchedEffect(refreshKey, localTick, groupTick, sortIdx, query) {
         if (query.isNotEmpty()) delay(220)
         loading = true
@@ -225,13 +260,10 @@ fun LibraryScreen(
             val list = runCatching {
                 AppDB.get().searchBy(query.trim(), choice.sortBy, choice.asc)
             }.getOrDefault(emptyList()).filter { !it.path.isNullOrEmpty() }
-            val recent = runCatching { AppData.get().getAllRecent(true) }.getOrDefault(emptyList())
-            val hero = recent.firstOrNull { progressOf(it) > 0.005f && progressOf(it) < 0.995f } ?: recent.firstOrNull { progressOf(it) > 0.005f }
             val paths = runCatching { JsonDB.get(BookCSS.get().searchPathsJson) }.getOrDefault(emptyList())
-            LibraryLoad(list, hero, paths, runCatching { BookGroups.all() }.getOrDefault(emptyList()))
+            LibraryLoad(list, null, paths, runCatching { BookGroups.all() }.getOrDefault(emptyList()))
         }
         books = res.books
-        recentBook = res.hero
         folders = res.folders
         groups = res.groups
         if (selectedGroupId.isNotEmpty() && groups.none { it.id == selectedGroupId }) selectedGroupId = ""
@@ -276,29 +308,6 @@ fun LibraryScreen(
             }
         }
 
-        if (recentBook != null) {
-            val hero = recentBook!!
-            item(span = { GridItemSpan(2) }) {
-                ExpressiveCard(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BookCover(hero.path ?: "", Modifier.width(74.dp).height(106.dp), radius = 12)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("CONTINUE READING", style = Expressive.caption, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f))
-                            Spacer(Modifier.height(4.dp))
-                            Text(hero.title ?: (hero.path ?: "").substringAfterLast('/'), style = Expressive.title(19.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (!hero.author.isNullOrBlank()) Text(hero.author, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(8.dp))
-                            val p = progressOf(hero)
-                            LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
-                            Spacer(Modifier.height(8.dp))
-                            FilledPill("Read · ${(p * 100).toInt()}%", onClick = { openBook(activity, hero) }, icon = Icons.Rounded.PlayArrow, height = 38.dp)
-                        }
-                    }
-                }
-            }
-        }
-
         item(span = { GridItemSpan(2) }) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(color = Layer.pane, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
@@ -339,8 +348,9 @@ fun LibraryScreen(
                     }
                     TonalPill("Groups", onClick = { showGroupManager = true }, icon = Icons.Rounded.Folder, height = 36.dp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TonalPill("Add folder / cloud", onClick = { treePicker.launch(null) }, icon = Icons.Rounded.CreateNewFolder, height = 38.dp)
+                    TonalPill("Scan all storage", onClick = { scanAllStorage() }, icon = Icons.Rounded.Refresh, height = 38.dp)
                     TonalPill("Online libraries", onClick = onOpenOnline, icon = Icons.Rounded.AutoStories, height = 38.dp)
                 }
                 if (status.isNotEmpty()) InfoCard(status)
@@ -415,7 +425,12 @@ fun LibraryScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { treePicker.launch(null) }) { Text("Add folder") } },
-            dismissButton = { TextButton(onClick = { showFolders = false }) { Text("Close") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { showFolders = false; scanAllStorage() }) { Text("Scan all storage") }
+                    TextButton(onClick = { showFolders = false }) { Text("Close") }
+                }
+            },
         )
     }
 

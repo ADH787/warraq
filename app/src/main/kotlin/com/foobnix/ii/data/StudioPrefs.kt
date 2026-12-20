@@ -173,12 +173,20 @@ object StudioPrefs {
 
     // ---------------------------------------------------------------- dictionary / translation
     var primaryDictId: String
-        get() = sp().getString("primary_dict", "freedict-ara-eng") ?: ""
-        set(v) = sp().edit().putString("primary_dict", v).apply()
+        get() {
+            val v = sp().getString("primary_dict", "auto") ?: "auto"
+            return if (v.isBlank() || v == "freedict-ara-eng" || v == "freedict-eng-ara") "auto" else v
+        }
+        set(v) = sp().edit().putString("primary_dict", v.ifBlank { "auto" }).apply()
 
     var foreignDictId: String
         get() = sp().getString("foreign_dict", "freedict-eng-ara") ?: ""
         set(v) = sp().edit().putString("foreign_dict", v).apply()
+
+    /** When true, the reader's Dictionary action opens an installed dictionary app chooser. */
+    var externalDictionaryApp: Boolean
+        get() = sp().getBoolean("external_dictionary_app", false)
+        set(v) = sp().edit().putBoolean("external_dictionary_app", v).apply()
 
     var translationSourceId: String
         get() = sp().getString("translation_source", "google-gtx") ?: "google-gtx"
@@ -201,10 +209,10 @@ object StudioPrefs {
         set(v) = sp().edit().putString("libre_key", v).apply()
 
     // ---------------------------------------------------------------- Phonon TTS
-    /** Compatibility string: the app has a single TTS engine now, Gradium Phonon. */
+    /** Speech engine: "phonon" (built-in Gradium Phonon, default) or "system" (Google/Android TTS). */
     var ttsEngine: String
-        get() = "phonon"
-        set(v) = sp().edit().putString("tts_engine", "phonon").apply()
+        get() = if (sp().getString("tts_engine", "phonon") == "system") "system" else "phonon"
+        set(v) = sp().edit().putString("tts_engine", if (v == "system") "system" else "phonon").apply()
 
     /** Preferred Phonon language: "auto" (detect from text) or "ar"/"de"/"en". */
     var phononLang: String

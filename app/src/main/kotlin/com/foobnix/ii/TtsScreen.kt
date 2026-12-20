@@ -89,6 +89,8 @@ fun TtsStudioScreen(activity: android.app.Activity, onBack: () -> Unit) {
     var status by remember { mutableStateOf("") }
     var testText by remember { mutableStateOf("مرحبًا بكم في ورّاق. هذه تجربة لصوت فونون العربي دون اتصال بالإنترنت.") }
     var speed by remember { mutableFloatStateOf(StudioPrefs.ttsRate) }
+    var pitch by remember { mutableFloatStateOf(StudioPrefs.ttsPitch) }
+    var engineMode by remember { mutableIntStateOf(if (StudioPrefs.ttsEngine == "system") 1 else 0) }
     var token by remember { mutableStateOf(StudioPrefs.phononHfToken) }
     var memTick by remember { mutableIntStateOf(0) }
     var autoLang by remember { mutableStateOf(StudioPrefs.ttsAutoLanguage) }
@@ -117,6 +119,7 @@ fun TtsStudioScreen(activity: android.app.Activity, onBack: () -> Unit) {
 
     fun persistTtsSettings(ctx: android.content.Context) {
         AppState.get().ttsSpeed = speed
+        AppState.get().ttsPitch = pitch
         try { AppState.get().save(ctx); AppProfile.save(ctx) } catch (_: Throwable) {}
     }
 
@@ -149,7 +152,28 @@ fun TtsStudioScreen(activity: android.app.Activity, onBack: () -> Unit) {
     }
 
     ToolScaffold(title = "Phonon TTS", subtitle = "Gradium Phonon (xn-ptts) offline neural voices", onBack = onBack) {
-        item { InfoCard("Speech uses Gradium Phonon — the official phonon-tts WebAssembly runtime running fully on-device. Phonon 40m checkpoints are available for Arabic, German and English at 24 kHz. The checkpoints are gated on Hugging Face under CC BY-NC 4.0: accept the model terms on its Hugging Face page and paste a Read token below to download.") }
+        item { InfoCard("Speech uses Gradium Phonon — the official phonon-tts WebAssembly runtime running fully on-device. Phonon 40m checkpoints are available for Arabic, German and English at 24 kHz. The checkpoints are gated on Hugging Face under CC BY-NC 4.0: accept the model terms on its Hugging Face page and paste a Read token below to download. You can also switch to the original Android/Google system TTS engine.") }
+        item { GroupHeader("Speech engine") }
+        item {
+            ChoicePills(
+                options = listOf("Phonon (offline neural)", "System TTS (Google / Android)"),
+                selectedIndex = engineMode,
+                onSelect = { idx ->
+                    engineMode = idx
+                    StudioPrefs.ttsEngine = if (idx == 1) "system" else "phonon"
+                    AppState.get().ttsSpeed = speed
+                    AppState.get().ttsPitch = pitch
+                    try { Speaker.stop() } catch (_: Throwable) {}
+                    if (idx == 0) try { PhononEngine.warmup(null, speed) } catch (_: Throwable) {}
+                    status = if (idx == 1) "Using the system TTS engine installed on this device (set speed and pitch below)." else "Using Gradium Phonon offline neural voices."
+                },
+                columns = 2,
+            )
+            if (engineMode == 1) {
+                Spacer(Modifier.height(6.dp))
+                Hint("System TTS uses the engine and languages installed in Android (e.g. Google Speech Services). Pick voices/languages in Android Settings → Text-to-speech if needed.")
+            }
+        }
         item {
             CardGroup {
                 SwitchRow(
@@ -262,10 +286,19 @@ fun TtsStudioScreen(activity: android.app.Activity, onBack: () -> Unit) {
         item {
             BigSlider(
                 title = "Speech rate", value = speed, valueRange = 0.5f..2.5f, steps = 19,
-                icon = Icons.Rounded.RecordVoiceOver, summary = "Maps to Phonon's duration_delta condition; 1.00× is the model default.",
+                icon = Icons.Rounded.RecordVoiceOver, summary = "Phonon maps this to duration_delta; system TTS uses its speech rate. 1.00× is the default.",
                 onValueChange = { speed = it; StudioPrefs.ttsRate = it; AppState.get().ttsSpeed = it },
-                onFinished = { persistTtsSettings(ctx); PhononEngine.warmup(null, speed) },
+                onFinished = { persistTtsSettings(ctx); if (StudioPrefs.ttsEngine == "phonon") PhononEngine.warmup(null, speed) },
                 trailingValue = String.format(Locale.US, "%.2f×", speed),
+            )
+        }
+        item {
+            BigSlider(
+                title = "Pitch", value = pitch, valueRange = 0.5f..2.0f, steps = 14,
+                icon = Icons.Rounded.RecordVoiceOver, summary = "System TTS pitch; Phonon playback also shifts pitch with the device audio engine.",
+                onValueChange = { pitch = it; StudioPrefs.ttsPitch = it; AppState.get().ttsPitch = it },
+                onFinished = { persistTtsSettings(ctx) },
+                trailingValue = String.format(Locale.US, "%.2f×", pitch),
             )
         }
 
@@ -282,7 +315,7 @@ fun TtsStudioScreen(activity: android.app.Activity, onBack: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledPill("Speak test", onClick = {
                         if (testText.isNotBlank()) {
-                            if (PhononModels.installedLangs().isEmpty()) {
+                            if (StudioPrefs.ttsEngine == "phonon" && PhononModels.installedLangs().isEmpty()) {
                                 Toast.makeText(ctx, "Download a Phonon model first", Toast.LENGTH_SHORT).show()
                             } else {
                                 Speaker.speak(testText.substring(0, minOf(testText.length, 300)), "auto")

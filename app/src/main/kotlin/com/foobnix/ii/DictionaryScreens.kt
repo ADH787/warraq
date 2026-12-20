@@ -72,6 +72,7 @@ import com.foobnix.ii.ui.IconBadge
 import com.foobnix.ii.ui.InfoCard
 import com.foobnix.ii.ui.Layer
 import com.foobnix.ii.ui.OutlinedPill
+import com.foobnix.ii.ui.SwitchRow
 import com.foobnix.ii.ui.Tint
 import com.foobnix.ii.ui.TonalPill
 import com.foobnix.ii.ui.ToolRow
@@ -80,7 +81,9 @@ import kotlinx.coroutines.launch
 
 private fun mb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1024.0 / 1024.0)
 
-private fun packMeta(p: DictPack): String = "${p.headwords} headwords · ~${mb(p.approxBytes)} download · ${p.src.uppercase()} → ${p.dst.uppercase()}"
+private fun packMeta(p: DictPack): String =
+    if (p.mono) "${p.headwords} entries · ~${mb(p.approxBytes)} download · definitions in ${p.src.uppercase()} (same language)"
+    else "${p.headwords} entries · ~${mb(p.approxBytes)} download · ${p.src.uppercase()} → ${p.dst.uppercase()} (translation)"
 
 @Composable
 private fun SelectRow(id: String, title: String, summary: String?, selected: Boolean, onSelect: () -> Unit) {
@@ -106,11 +109,12 @@ fun DictionaryScreen(onBack: () -> Unit, onVocab: () -> Unit, onFlashcards: () -
     val installed = remember(installedTick) { DictionaryStore.installedPacks() }
     val primaryOptions = remember(installedTick) {
         val list = ArrayList<Pair<String, String>>()
-        val current = StudioPrefs.primaryDictId
-        if (DictionaryStore.pack(current) == null) list.add(current to LookupEngine.providerLabel(current))
-        installed.forEach { list.add(it.id to it.name) }
-        list.add("wiktionary" to "Wiktionary (online fallback)")
-        for (p in DictionaryStore.PACKS) if (list.none { it.first == p.id }) list.add(p.id to p.name)
+        list.add("auto" to "Auto — same-language offline definitions")
+        for (p in DictionaryStore.MONO_PACKS) {
+            val state = if (DictionaryStore.isInstalled(p.id)) "installed" else "not downloaded"
+            list.add(p.id to "${p.name} · $state")
+        }
+        list.add("wiktionary" to "Wiktionary (online, optional)")
         list
     }
     val translateOptions = remember(installedTick) {
@@ -130,10 +134,10 @@ fun DictionaryScreen(onBack: () -> Unit, onVocab: () -> Unit, onFlashcards: () -
                 TonalPill("Flashcards", onClick = onFlashcards, icon = Icons.Rounded.School, modifier = Modifier.weight(1f), height = 40.dp)
             }
         }
-        item { InfoCard("Choose which offline pack answers a Dictionary lookup and which engine translates. Dictionary lookups are collected in Dictionary words; translated words are collected in Translated words. Both are saved in Vocabulary and highlighted in the book.") }
+        item { InfoCard("Dictionary defines a word in the SAME language: Arabic words get Arabic definitions, English words get English definitions, German words get German definitions. Translation (Arabic ↔ English etc.) is a separate Translate action. Offline dictionaries are optional downloads and can be heavy; install the languages you read.") }
 
-        item { GroupHeader("Dictionary") }
-        item { Hint("Used for “Look up in dictionary”. The app automatically picks an installed pack that matches the word's direction; an Arabic word with an Arabic→English pack gives English definitions. Install more packs below.") }
+        item { GroupHeader("Dictionary (same-language definitions)") }
+        item { Hint("Used for “Look up in dictionary”. Auto chooses the installed monolingual dictionary for the selected word's language; if it is not downloaded yet the lookup tells you which source to install below.") }
         item {
             CardGroup {
                 primaryOptions.take(6).forEach { (id, title) ->
@@ -160,7 +164,18 @@ fun DictionaryScreen(onBack: () -> Unit, onVocab: () -> Unit, onFlashcards: () -
                 }
             }
         }
-        item { GroupHeader("Translation engine") }
+        item {
+            CardGroup {
+                SwitchRow(
+                    title = "Use an external dictionary app for Dictionary",
+                    checked = StudioPrefs.externalDictionaryApp,
+                    onCheckedChange = { StudioPrefs.externalDictionaryApp = it; components++ },
+                    icon = Icons.Rounded.Translate,
+                    summary = "Open Android's app chooser (ACTION_PROCESS_TEXT) so any installed dictionary app can define the selected word. Turn off to use the in-app lookup.",
+                )
+            }
+        }
+        item { GroupHeader("Translation engine / direction") }
         item {
             CardGroup {
                 translateOptions.forEach { (id, label) ->
@@ -195,63 +210,103 @@ fun DictionaryScreen(onBack: () -> Unit, onVocab: () -> Unit, onFlashcards: () -
             }
         }
 
-        item { GroupHeader("Offline dictionary packs") }
-        item { Hint("FreeDict StarDict packs (free licences, see freedict.org). Download once; lookups then work without internet. Stored on this device.") }
+        item { GroupHeader("Offline dictionaries (definitions, same language)") }
+        item { Hint("Monolingual StarDict packs from KOReader Dicts (CC BY-SA licences, see the project page). They can be heavy; download only the languages you read. Lookups then work completely offline.") }
         if (status.isNotEmpty()) item { InfoCard(status) }
-        items(DictionaryStore.PACKS.size) { idx ->
-            val pack = DictionaryStore.PACKS[idx]
-            val isInstalled = DictionaryStore.isInstalled(pack.id)
-            val isDownloading = downloading == pack.id
-            Surface(color = Layer.pane, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(Icons.Rounded.Translate, if (isInstalled) Tint.PRIMARY else Tint.SECONDARY, active = isInstalled)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(pack.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(packMeta(pack), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        items(DictionaryStore.MONO_PACKS.size) { idx ->
+            val pack = DictionaryStore.MONO_PACKS[idx]
+            DictionaryPackCard(
+                pack = pack,
+                isInstalled = DictionaryStore.isInstalled(pack.id),
+                isDownloading = downloading == pack.id,
+                progress = progress,
+                onDelete = { DictionaryStore.delete(pack.id); installedTick++; status = "Removed ${pack.name}" },
+                onDownload = {
+                    if (downloading != null) return@DictionaryPackCard
+                    downloading = pack.id; progress = 0f
+                    scope.launch {
+                        val res = DictionaryStore.download(pack.id) { done, total ->
+                            if (total > 0) progress = (done.toFloat() / total).coerceIn(0f, 1f)
                         }
-                        when {
-                            isDownloading -> Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                            isInstalled -> IconButton(onClick = {
-                                DictionaryStore.delete(pack.id); installedTick++
-                                status = "Removed ${pack.name}"
-                            }) { Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error) }
-                            else -> IconButton(onClick = {
-                                if (downloading != null) return@IconButton
-                                downloading = pack.id; progress = 0f
-                                scope.launch {
-                                    val res = DictionaryStore.download(pack.id) { done, total ->
-                                        if (total > 0) progress = (done.toFloat() / total).coerceIn(0f, 1f)
-                                    }
-                                    downloading = null
-                                    res.onSuccess {
-                                        installedTick++
-                                        status = "Installed ${pack.name} — ready for offline lookups"
-                                        Toast.makeText(ctx, "${pack.name} installed", Toast.LENGTH_SHORT).show()
-                                    }.onFailure {
-                                        status = "Download failed: ${it.message}"
-                                    }
-                                }
-                            }) { Icon(Icons.Rounded.Download, contentDescription = "Download", tint = MaterialTheme.colorScheme.primary) }
-                        }
+                        downloading = null
+                        res.onSuccess {
+                            installedTick++
+                            status = "Installed ${pack.name} — ready for offline lookups"
+                            Toast.makeText(ctx, "${pack.name} installed", Toast.LENGTH_SHORT).show()
+                        }.onFailure { status = "Download failed: ${it.message}" }
                     }
-                    if (isDownloading) {
-                        Spacer(Modifier.height(8.dp))
-                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                    } else if (isInstalled) {
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Badge("Installed", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-                            if (StudioPrefs.primaryDictId == pack.id) Badge("Dictionary", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-                            if (StudioPrefs.translationSourceId == pack.id) Badge("Translation", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                },
+            )
+        }
+        item { GroupHeader("Offline translation packs (optional, for Translate mode)") }
+        item { Hint("FreeDict bilingual packs are only used by the Translate action, not by Dictionary definitions.") }
+        items(DictionaryStore.PACKS.size - DictionaryStore.MONO_PACKS.size) { idx ->
+            val pack = DictionaryStore.PACKS[DictionaryStore.MONO_PACKS.size + idx]
+            DictionaryPackCard(
+                pack = pack,
+                isInstalled = DictionaryStore.isInstalled(pack.id),
+                isDownloading = downloading == pack.id,
+                progress = progress,
+                onDelete = { DictionaryStore.delete(pack.id); installedTick++; status = "Removed ${pack.name}" },
+                onDownload = {
+                    if (downloading != null) return@DictionaryPackCard
+                    downloading = pack.id; progress = 0f
+                    scope.launch {
+                        val res = DictionaryStore.download(pack.id) { done, total ->
+                            if (total > 0) progress = (done.toFloat() / total).coerceIn(0f, 1f)
                         }
+                        downloading = null
+                        res.onSuccess {
+                            installedTick++
+                            status = "Installed ${pack.name} — ready for offline lookups"
+                            Toast.makeText(ctx, "${pack.name} installed", Toast.LENGTH_SHORT).show()
+                        }.onFailure { status = "Download failed: ${it.message}" }
                     }
-                }
-            }
+                },
+            )
         }
         item { Spacer(Modifier.height(8.dp)) }
         item { Hint("Installed packs: ${installed.joinToString { it.name }}") }
+    }
+}
+
+
+@Composable
+private fun DictionaryPackCard(
+    pack: DictPack,
+    isInstalled: Boolean,
+    isDownloading: Boolean,
+    progress: Float,
+    onDelete: () -> Unit,
+    onDownload: () -> Unit,
+) {
+    Surface(color = Layer.pane, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(Icons.Rounded.Translate, if (isInstalled) Tint.PRIMARY else Tint.SECONDARY, active = isInstalled)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(pack.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(packMeta(pack), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                when {
+                    isDownloading -> Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    isInstalled -> IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error) }
+                    else -> IconButton(onClick = onDownload) { Icon(Icons.Rounded.Download, contentDescription = "Download", tint = MaterialTheme.colorScheme.primary) }
+                }
+            }
+            if (isDownloading) {
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+            } else if (isInstalled) {
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Badge("Installed", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+                    if (StudioPrefs.primaryDictId == pack.id) Badge("Dictionary", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+                    if (StudioPrefs.translationSourceId == pack.id) Badge("Translation", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                }
+            }
+        }
     }
 }
 

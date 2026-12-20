@@ -124,7 +124,7 @@ class LibreraHomeActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         applySystemBarIcons(StudioPrefs.appearance())
-        val initialTab = intent.getIntExtra(EXTRA_TAB, 1).coerceIn(0, 3)
+        val initialTab = intent.getIntExtra(EXTRA_TAB, 0).let { if (it == 1) 0 else it }.coerceIn(0, 3)
         setContent {
             var appearance by remember { mutableStateOf(StudioPrefs.appearance()) }
             val tick = resumeTick.intValue
@@ -232,7 +232,6 @@ fun LibreraApp(
                     onOpenOnline = { tab = 2 },
                     onLibraryChanged = { libraryVersion++ },
                 )
-                tab == 1 -> RecentScreen(activity, refreshKey = resumeTick + libraryVersion)
                 tab == 2 -> OnlineTab(activity, onLibraryChanged = { libraryVersion++ })
                 else -> SettingsHubScreen(
                     onOpen = { settingsRoute = it },
@@ -251,7 +250,6 @@ private fun BottomPillBar(selected: Int, onSelect: (Int) -> Unit) {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 3.dp, shadowElevation = 8.dp) {
             Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 NavPill(selected == 0, Icons.Rounded.AutoStories, "Library") { onSelect(0) }
-                NavPill(selected == 1, Icons.Rounded.History, "Recent") { onSelect(1) }
                 NavPill(selected == 2, Icons.Rounded.Language, "Online") { onSelect(2) }
                 NavPill(selected == 3, Icons.Rounded.Settings, "Settings") { onSelect(3) }
             }

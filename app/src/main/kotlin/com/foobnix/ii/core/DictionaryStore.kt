@@ -29,6 +29,7 @@ data class DictPack(
     val approxBytes: Long,
     val headwords: Int,
     val credit: String = "FreeDict",
+    val mono: Boolean = false,
 )
 
 data class DictLookup(
@@ -41,7 +42,19 @@ data class DictLookup(
 object DictionaryStore {
     private const val BASE = "https://download.freedict.org/dictionaries"
 
-    val PACKS: List<DictPack> = listOf(
+    /** Monolingual definition dictionaries (same language in → same language definition). */
+    val MONO_PACKS: List<DictPack> = listOf(
+        DictPack("koreader-ar-ar", "العربية · Arabic definitions", "ar", "ar", "https://github.com/DanielGregorini/koreader-dicts/releases/download/v1.5.0/ar-ar.zip", 2_935_627, 12_766, "KOReader Dicts · CC BY-SA 3.0", mono = true),
+        DictPack("koreader-en-en", "English · English definitions", "en", "en", "https://github.com/DanielGregorini/koreader-dicts/releases/download/v1.5.0/en-en.zip", 95_268_567, 867_372, "KOReader Dicts · CC BY-SA 4.0", mono = true),
+        DictPack("koreader-de-de", "Deutsch · German definitions", "de", "de", "https://github.com/DanielGregorini/koreader-dicts/releases/download/v1.5.0/de-de.zip", 34_192_450, 192_410, "KOReader Dicts · CC BY-SA 4.0", mono = true),
+        DictPack("koreader-fr-fr", "Français · French definitions", "fr", "fr", "https://github.com/DanielGregorini/koreader-dicts/releases/download/v1.5.0/fr-fr.zip", 74_664_495, 556_294, "KOReader Dicts · CC BY-SA 4.0", mono = true),
+        DictPack("koreader-es-es", "Español · Spanish definitions", "es", "es", "https://github.com/DanielGregorini/koreader-dicts/releases/download/v1.5.0/es-es.zip", 11_743_165, 133_146, "KOReader Dicts · CC BY-SA 4.0", mono = true),
+        DictPack("koreader-it-it", "Italiano · Italian definitions", "it", "it", "https://github.com/DanielGregorini/koreader-dicts/releases/download/v1.5.0/it-it.zip", 6_547_268, 68_917, "KOReader Dicts · CC BY-SA 4.0", mono = true),
+        DictPack("koreader-nl-nl", "Nederlands · Dutch definitions", "nl", "nl", "https://github.com/DanielGregorini/koreader-dicts/releases/download/v1.5.0/nl-nl.zip", 29_641_797, 211_818, "KOReader Dicts · CC BY-SA 4.0", mono = true),
+        DictPack("koreader-ru-ru", "Русский · Russian definitions", "ru", "ru", "https://github.com/DanielGregorini/koreader-dicts/releases/download/v1.5.0/ru-ru.zip", 50_331_648, 450_186, "KOReader Dicts · CC BY-SA 4.0", mono = true),
+    )
+
+    val PACKS: List<DictPack> = MONO_PACKS + listOf(
         DictPack("freedict-ara-eng", "Arabic → English", "ar", "en", "$BASE/ara-eng/0.6.3/freedict-ara-eng-0.6.3.stardict.tar.xz", 1_000_000, 52996),
         DictPack("freedict-eng-ara", "English → Arabic", "en", "ar", "$BASE/eng-ara/0.6.3/freedict-eng-ara-0.6.3.stardict.tar.xz", 1_250_000, 87424),
         DictPack("freedict-eng-fra", "English → French", "en", "fr", "$BASE/eng-fra/0.1.6/freedict-eng-fra-0.1.6.stardict.tar.xz", 2_500_000, 8799),
@@ -100,14 +113,15 @@ object DictionaryStore {
             val dest = packDir(id)
             val tmp = File(rootDir(), "$id.tmp")
             tmp.deleteRecursively(); tmp.mkdirs()
-            val tarXz = File(rootDir(), "$id.tar.xz")
+            val isZip = p.url.endsWith(".zip", ignoreCase = true)
+            val archive = File(rootDir(), if (isZip) "$id.zip" else "$id.tar.xz")
             val req = Request.Builder().url(p.url).header("User-Agent", "Librera-ii/1.0 (offline dictionary)").build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) error("HTTP ${resp.code} for ${p.url}")
                 val body = resp.body ?: error("Empty response")
                 val total = body.contentLength()
                 body.byteStream().use { input ->
-                    FileOutputStream(tarXz).use { out ->
+                    FileOutputStream(archive).use { out ->
                         val buf = ByteArray(64 * 1024)
                         var done = 0L
                         var last = 0L
@@ -125,22 +139,36 @@ object DictionaryStore {
                 }
             }
             // extract the stardict files we need, then normalise to .ifo/.idx/.dict
-            BufferedInputStream(XZInputStream(tarXz.inputStream().buffered())).use { xz ->
-                TarArchiveInputStream(xz).use { tar ->
-                    var entry = tar.nextEntry
-                    while (entry != null) {
+            if (isZip) {
+                java.util.zip.ZipInputStream(archive.inputStream().buffered()).use { zis ->
+                    while (true) {
+                        val entry = zis.nextEntry ?: break
                         if (!entry.isDirectory) {
                             val name = File(entry.name).name
                             if (name.endsWith(".ifo") || name.endsWith(".idx.gz") || name.endsWith(".idx") || name.endsWith(".dict.dz") || name.endsWith(".dict")) {
-                                val outFile = File(tmp, name)
-                                FileOutputStream(outFile).use { out -> tar.copyTo(out) }
+                                FileOutputStream(File(tmp, name)).use { out -> zis.copyTo(out) }
                             }
                         }
-                        entry = tar.nextEntry
+                    }
+                }
+            } else {
+                BufferedInputStream(XZInputStream(archive.inputStream().buffered())).use { xz ->
+                    TarArchiveInputStream(xz).use { tar ->
+                        var entry = tar.nextEntry
+                        while (entry != null) {
+                            if (!entry.isDirectory) {
+                                val name = File(entry.name).name
+                                if (name.endsWith(".ifo") || name.endsWith(".idx.gz") || name.endsWith(".idx") || name.endsWith(".dict.dz") || name.endsWith(".dict")) {
+                                    val outFile = File(tmp, name)
+                                    FileOutputStream(outFile).use { out -> tar.copyTo(out) }
+                                }
+                            }
+                            entry = tar.nextEntry
+                        }
                     }
                 }
             }
-            tarXz.delete()
+            archive.delete()
             var ifo = tmp.listFiles()?.firstOrNull { it.name.endsWith(".ifo") } ?: error("Dictionary archive has no .ifo file")
             val baseName = ifo.name.removeSuffix(".ifo")
             // .idx

@@ -132,22 +132,23 @@ private fun LookupDialog(
     var word by remember { mutableStateOf(initialWord) }
     var mode by remember { mutableStateOf(if (initialMode == "translate") "translate" else "dict") }
     val installed = remember { DictionaryStore.installedPacks() }
-    // Pick a dictionary whose direction matches the script of the selected word.
+    // Dictionary definitions are always in the same language as the word. Pick an installed
+    // monolingual dictionary for that language, otherwise point to its downloadable source.
     fun bestDict(w: String, preferred: String): String {
-        val pack = DictionaryStore.pack(preferred) ?: return preferred
-        val arabic = LookupEngine.isArabic(w)
-        val wrongWay = (arabic && pack.src != "ar") || (!arabic && pack.src == "ar")
-        if (!wrongWay) return preferred
-        val match = installed.firstOrNull { if (arabic) it.src == "ar" else it.src != "ar" && (it.src == "en" || it.dst == w.lowercase().take(2)) }
-            ?: installed.firstOrNull { if (arabic) it.src == "ar" else it.src != "ar" }
-        return match?.id ?: preferred
+        val lang = LookupEngine.wordLanguage(w)
+        val mono = DictionaryStore.MONO_PACKS.filter { it.src == lang && it.dst == lang }
+        val preferredPack = DictionaryStore.pack(preferred)
+        if (preferredPack != null && preferredPack.mono && preferredPack.src == lang) return preferred
+        return mono.firstOrNull { DictionaryStore.isInstalled(it.id) }?.id ?: mono.firstOrNull()?.id ?: "auto"
     }
     var dictId by remember { mutableStateOf(bestDict(initialWord, StudioPrefs.primaryDictId)) }
-    val dictChoices = remember(installed) {
+    val dictChoices = remember(installed, word) {
+        val lang = LookupEngine.wordLanguage(word)
         val list = ArrayList<Pair<String, String>>()
-        val primary = StudioPrefs.primaryDictId
-        list.add(primary to (DictionaryStore.pack(primary)?.name ?: LookupEngine.providerLabel(primary)))
-        for (p in installed) if (list.none { it.first == p.id }) list.add(p.id to p.name)
+        list.add("auto" to "Auto same-language")
+        for (p in DictionaryStore.MONO_PACKS) if (p.src == lang && p.dst == lang) {
+            list.add(p.id to (if (DictionaryStore.isInstalled(p.id)) p.name else "${p.name} (download)"))
+        }
         if (list.none { it.first == "wiktionary" }) list.add("wiktionary" to "Wiktionary (online)")
         list
     }
@@ -204,7 +205,7 @@ private fun LookupDialog(
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        if (mode == "dict") "Dictionary" else "Translation",
+                        if (mode == "dict") "Dictionary · same-language definition" else "Translation",
                         style = MaterialTheme.typography.labelMedium, color = cs.primary,
                     )
                 }
@@ -226,18 +227,20 @@ private fun LookupDialog(
             Spacer(Modifier.height(10.dp))
 
             if (mode == "dict") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    dictChoices.take(3).forEach { (id, label) ->
-                        OutlinedPill(label, id == dictId, { dictId = id }, Modifier.weight(1f))
-                    }
-                }
-                if (dictChoices.size > 3) {
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        dictChoices.drop(3).forEach { (id, label) ->
-                            OutlinedPill(label, id == dictId, { dictId = id })
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    dictChoices.chunked(2).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { (id, label) ->
+                                OutlinedPill(label, id == dictId, { dictId = id }, Modifier.weight(1f))
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
+                    TonalPill(
+                        "Open in dictionary app…",
+                        onClick = { LookupEngine.openInExternalDictionary(ctx, word) },
+                        height = 34.dp,
+                    )
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

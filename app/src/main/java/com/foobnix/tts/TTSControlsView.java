@@ -249,11 +249,7 @@ public class TTSControlsView extends FrameLayout {
                     return;
                 }
 
-                if (TTSEngine.get().getEngineCount() == 0) {
-                    Urls.openTTS(getContext());
-                } else {
-                    TTSService.playPause(context, controller);
-                }
+                TTSService.playPause(context, controller);
             }
         });
 
@@ -386,7 +382,7 @@ public class TTSControlsView extends FrameLayout {
         Apps.accessibilityButtonSize(ttsDialog);
         Apps.accessibilityButtonSize(ttsStop);
         Apps.accessibilityButtonSize(ttsCurrentPage);
-
+        styleMaterialControls();
     }
 
     /**
@@ -445,8 +441,36 @@ public class TTSControlsView extends FrameLayout {
      */
     public void onPage() {
         hideStop();
-        setTintColor(TintUtil.getStatusBarTextColor());
-        setAlpha(0.6f);
+        styleMaterialControls();
+        setAlpha(1f);
+    }
+
+    private void styleMaterialControls() {
+        try {
+            com.foobnix.ii.core.ReaderChrome.Colors c = com.foobnix.ii.core.ReaderChrome.colors(getContext());
+            int size = getResources().getDimensionPixelSize(R.dimen.wh_tts_button);
+            int[] secondary = {R.id.ttsPrev, R.id.ttsNext, R.id.ttsCurrentPage, R.id.ttsStop, R.id.ttsDialog};
+            for (int id : secondary) {
+                View mark = view.findViewById(id);
+                if (mark instanceof ImageView) {
+                    android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                    bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                    bg.setColor(c.getSecondaryContainer());
+                    ((ImageView) mark).setBackground(bg);
+                    ((ImageView) mark).setColorFilter(c.getOnSecondaryContainer());
+                    mark.setPadding(size / 4, size / 4, size / 4, size / 4);
+                }
+            }
+            if (ttsPlayPause != null) {
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                bg.setColor(c.getAccentContainer());
+                ttsPlayPause.setBackground(bg);
+                ttsPlayPause.setColorFilter(c.getOnAccentContainer());
+                ttsPlayPause.setPadding(size / 5, size / 5, size / 5, size / 5);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Run after the wave has gone back to the page being read; the reader closes its panels there. */

@@ -1,5 +1,7 @@
 package com.foobnix.ii.core
 
+import android.content.Context
+import android.content.Intent
 import com.foobnix.ii.data.StudioPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -45,42 +47,99 @@ object LookupEngine {
 
     fun isArabic(text: String): Boolean = text.any { it.code in 0x0600..0x06FF }
 
-    /** Dictionary lookup with the chosen offline pack, falling back to Wiktionary when online. */
+    @JvmStatic
+    fun wordLanguage(text: String): String {
+        if (isArabic(text)) return "ar"
+        val d = LanguageUtils.detect(text).lowercase().substringBefore('-').substringBefore('_')
+        return d.ifBlank { "en" }
+    }
+
+    /** Opens Android's dictionary/text-processing app chooser for the selected word. */
+    @JvmStatic
+    fun openInExternalDictionary(context: Context, word: String): Boolean {
+        val clean = word.trim()
+        if (clean.isEmpty()) return false
+        val send = Intent(Intent.ACTION_PROCESS_TEXT)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_PROCESS_TEXT, clean)
+            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        return try {
+            context.startActivity(Intent.createChooser(send, "Define with…"))
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * Offline dictionary lookup. Dictionaries define words in the SAME language: Arabic words
+     * look up in Arabic-Arabic, English in English-English, German in German-German, etc.
+     * Translation (Arabic↔English etc.) is only done by [translate].
+     */
+    @JvmStatic
+    @JvmOverloads
     suspend fun lookupDictionary(word: String, packId: String = StudioPrefs.primaryDictId): LookupResult = withContext(Dispatchers.IO) {
         val clean = word.trim().trim { it in "\"'“”‘’.,;:!?()[]{}«»،؛؟" }
         if (clean.isEmpty()) return@withContext LookupResult(word, "", packId, "", "dict", "", "", true, note = "No word selected")
-        val pack = DictionaryStore.pack(packId)
-        if (pack != null && DictionaryStore.isInstalled(packId)) {
-            val hit = DictionaryStore.lookup(packId, clean)
-            if (hit != null) {
-                return@withContext LookupResult(
-                    word = clean, definition = hit.definition, sourceId = packId, sourceName = pack.name,
-                    kind = "dict", fromLang = pack.src, toLang = pack.dst, offline = true,
-                    suggestions = DictionaryStore.suggestions(packId, clean),
-                )
-            }
+        val lang = wordLanguage(clean)
+        if (packId == "wiktionary") {
+            try {
+                val host = if (lang == "ar") "ar.wiktionary.org" else "en.wiktionary.org"
+                val url = "https://$host/api/rest_v1/page/definition/" + URLEncoder.encode(clean, "UTF-8")
+                val def = parseWiktionary(httpGet(url))
+                if (def.isNotEmpty()) {
+                    return@withContext LookupResult(
+                        word = clean, definition = def, sourceId = "wiktionary", sourceName = "Wiktionary (online)",
+                        kind = "dict", fromLang = lang, toLang = lang, offline = false,
+                    )
+                }
+            } catch (_: Throwable) {}
         }
-        // Wiktionary REST definition fallback
-        try {
-            val host = if (isArabic(clean)) "ar.wiktionary.org" else "en.wiktionary.org"
-            val url = "https://$host/api/rest_v1/page/definition/" + URLEncoder.encode(clean, "UTF-8")
-            val body = httpGet(url)
-            val def = parseWiktionary(body)
-            if (def.isNotEmpty()) {
-                return@withContext LookupResult(
-                    word = clean, definition = def, sourceId = "wiktionary", sourceName = "Wiktionary (online)",
-                    kind = "dict", fromLang = "auto", toLang = if (isArabic(clean)) "ar" else "en", offline = false,
-                    suggestions = if (pack != null && DictionaryStore.isInstalled(packId)) DictionaryStore.suggestions(packId, clean) else emptyList(),
-                    note = if (pack != null && !DictionaryStore.isInstalled(packId)) "Offline pack “${pack.name}” is not downloaded yet; showing Wiktionary." else "Not in the offline pack; showing Wiktionary.",
-                )
-            }
-        } catch (_: Throwable) {
+        val candidates = DictionaryStore.PACKS.filter { it.mono && it.src == lang && it.dst == lang }
+        val explicit = DictionaryStore.pack(packId)?.takeIf { it.mono && it.src == lang && it.dst == lang }
+        val installed = candidates.firstOrNull { DictionaryStore.isInstalled(it.id) }
+        val pack = explicit?.takeIf { DictionaryStore.isInstalled(it.id) } ?: installed ?: explicit ?: candidates.firstOrNull()
+        if (pack == null) {
+            return@withContext LookupResult(
+                word = clean, definition = "", sourceId = "none", sourceName = "No offline dictionary for $lang",
+                kind = "dict", fromLang = lang, toLang = lang, offline = true, found = false,
+                note = "No offline dictionary source is configured for this language. Open Settings → Dictionaries to see available languages or use Translate.",
+            )
+        }
+        if (!DictionaryStore.isInstalled(pack.id)) {
+            return@withContext LookupResult(
+                word = clean, definition = "", sourceId = pack.id, sourceName = pack.name,
+                kind = "dict", fromLang = lang, toLang = lang, offline = true, found = false,
+                note = "Download the offline “${pack.name}” dictionary in Settings → Dictionaries to define words of this language without internet.",
+            )
+        }
+        val hit = DictionaryStore.lookup(pack.id, clean)
+        if (hit != null) {
+            return@withContext LookupResult(
+                word = clean, definition = hit.definition, sourceId = pack.id, sourceName = pack.name,
+                kind = "dict", fromLang = lang, toLang = lang, offline = true,
+                suggestions = DictionaryStore.suggestions(pack.id, clean),
+            )
+        }
+        // Optional online same-language Wiktionary fallback only when the user picked Wiktionary.
+        if (packId == "wiktionary") {
+            try {
+                val host = if (lang == "ar") "ar.wiktionary.org" else "en.wiktionary.org"
+                val url = "https://$host/api/rest_v1/page/definition/" + URLEncoder.encode(clean, "UTF-8")
+                val def = parseWiktionary(httpGet(url))
+                if (def.isNotEmpty()) {
+                    return@withContext LookupResult(
+                        word = clean, definition = def, sourceId = "wiktionary", sourceName = "Wiktionary (online)",
+                        kind = "dict", fromLang = lang, toLang = lang, offline = false,
+                    )
+                }
+            } catch (_: Throwable) {}
         }
         LookupResult(
-            word = clean, definition = "", sourceId = packId, sourceName = pack?.name ?: packId, kind = "dict",
-            fromLang = pack?.src ?: "", toLang = pack?.dst ?: "", offline = true, found = false,
-            suggestions = if (pack != null && DictionaryStore.isInstalled(packId)) DictionaryStore.suggestions(packId, clean) else emptyList(),
-            note = if (pack != null && !DictionaryStore.isInstalled(packId)) "Download “${pack.name}” in the Dictionary screen to look up words offline." else "Word not found.",
+            word = clean, definition = "", sourceId = pack.id, sourceName = pack.name, kind = "dict",
+            fromLang = lang, toLang = lang, offline = true, found = false,
+            suggestions = DictionaryStore.suggestions(pack.id, clean),
+            note = "Word not found in ${pack.name}." + if (candidates.size > 1) " You can download another same-language source in Settings → Dictionaries." else "",
         )
     }
 

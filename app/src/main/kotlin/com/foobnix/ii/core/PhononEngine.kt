@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.PlaybackParams
 import android.os.SystemClock
 import android.util.Base64
 import android.net.Uri
@@ -145,6 +146,7 @@ object PhononEngine {
     @JvmStatic
     @JvmOverloads
     fun warmup(lang: String? = null, rate: Float = StudioPrefs.ttsRate) {
+        if (StudioPrefs.ttsEngine != "phonon") return
         val installed = PhononModels.installedLangs()
         if (installed.isEmpty()) return
         val selected = PhononModels.selectedLang()
@@ -187,18 +189,19 @@ object PhononEngine {
     // ------------------------------------------------------------------ main-thread WebView control
 
     private fun ensureWeb(done: (Boolean, String?) -> Unit) {
+        // Keep using the already-attached WebView even when no Activity is resumed: this is what
+        // lets Phonon keep reading when the reader goes to the background or the screen turns off.
+        val existing = web
+        if (existing != null && existing.isAttachedToWindow && hostRoot?.isAttachedToWindow == true) {
+            done(true, null)
+            return
+        }
         val activity = LibreraApp.getResumedActivity()
         if (activity == null || activity.isFinishing || activity.isDestroyed) {
             done(false, "Open a book before using Phonon read-aloud")
             return
         }
-        val existing = web
-        val sameHost = existing != null && hostActivity === activity && hostRoot?.isAttachedToWindow == true
-        if (sameHost && existing!!.isAttachedToWindow) {
-            done(true, null)
-            return
-        }
-        // Activity changed or the WebView lost its window: rebuild on the current screen.
+        // No live WebView: build a fresh one on the current screen (e.g. after closing the book).
         destroyWeb()
         createWeb(activity)
         if (web == null) {
@@ -567,6 +570,11 @@ object PhononEngine {
                     .build()
                 track = tr
                 tr.play()
+                try {
+                    val pitch = StudioPrefs.ttsPitch.coerceIn(0.5f, 2f)
+                    if (kotlin.math.abs(pitch - 1f) > 0.01f) tr.playbackParams = PlaybackParams().setPitch(pitch).setSpeed(1f)
+                } catch (_: Throwable) {
+                }
                 while (true) {
                     var chunk: FloatArray? = null
                     synchronized(lock) {

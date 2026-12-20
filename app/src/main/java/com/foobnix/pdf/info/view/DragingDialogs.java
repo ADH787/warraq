@@ -1931,7 +1931,12 @@ public class DragingDialogs {
                 View iiDict = view.findViewById(R.id.onIiiDictionary);
                 if (iiDict != null) {
                     iiDict.setOnClickListener(v -> {
-                        openIiiLookup(controller, editText.getText().toString().trim(), "dict");
+                        final String chosen = editText.getText().toString().trim();
+                        if (com.foobnix.ii.data.StudioPrefs.INSTANCE.getExternalDictionaryApp()) {
+                            try { com.foobnix.ii.core.LookupEngine.openInExternalDictionary(v.getContext(), chosen); } catch (Throwable ignored) {}
+                        } else {
+                            openIiiLookup(controller, chosen, "dict");
+                        }
                         closeDialog();
                     });
                 }
@@ -2503,6 +2508,13 @@ public class DragingDialogs {
     }
 
     public static void dialogGoToPage(final FrameLayout anchor, final DocumentController dc) {
+        if (dc == null) {
+            return;
+        }
+        com.foobnix.ii.ReaderSettingsUi.showGoToPage(dc.getActivity(), dc, null);
+    }
+
+    public static void dialogGoToPageLegacy(final FrameLayout anchor, final DocumentController dc) {
         if (dc == null) {
             return;
         }

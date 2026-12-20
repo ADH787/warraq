@@ -565,13 +565,13 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
         OnClickListener onSeekPageClick = new OnClickListener() {
             @Override
             public void onClick(View v) {
-                Dialogs.showDeltaPage(anchor, dc, dc.getCurentPageFirst1(), onRefresh);
+                com.foobnix.ii.ReaderSettingsUi.showGoToPage(HorizontalViewActivity.this, dc, onRefresh);
             }
         };
         OnLongClickListener onSeekPageLong = new OnLongClickListener() {
             @Override
             public boolean onLongClick(View v) {
-                Dialogs.showDeltaPage(anchor, dc, dc.getCurentPageFirst1(), onRefresh);
+                com.foobnix.ii.ReaderSettingsUi.showGoToPage(HorizontalViewActivity.this, dc, onRefresh);
                 return true;
             }
         };
@@ -860,23 +860,8 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
                 if (dc == null || dc.getCurrentBook() == null) {
                     return;
                 }
-                ShareDialog.show(HorizontalViewActivity.this, dc.getCurrentBook(), new Runnable() {
-
-                    @Override
-                    public void run() {
-                        if (dc.getCurrentBook().delete()) {
-                            TempHolder.listHash++;
-                            AppDB.get().deleteBy(dc.getCurrentBook().getPath());
-                            dc.getActivity().finish();
-                        }
-                    }
-                }, dc.getCurentPage(), dc, new Runnable() {
-
-                    @Override
-                    public void run() {
-                        hideShow();
-
-                    }
+                com.foobnix.ii.ReaderSettingsUi.showReaderMenu(HorizontalViewActivity.this, dc, new Runnable() {
+                    @Override public void run() { hideShow(); }
                 });
                 Keyboards.hideNavigation(HorizontalViewActivity.this);
                 hideAds();

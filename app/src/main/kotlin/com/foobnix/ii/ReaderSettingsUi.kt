@@ -31,6 +31,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.DarkMode
@@ -83,11 +90,13 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.foobnix.android.utils.LOG
 import com.foobnix.ii.core.PageTheme
+import com.foobnix.ii.core.Speaker
 import com.foobnix.ii.core.ThemeApplier
 import com.foobnix.ii.data.StudioPrefs
 import com.foobnix.ii.ui.BigSlider
 import com.foobnix.ii.ui.CardGroup
 import com.foobnix.ii.ui.ChoicePills
+import com.foobnix.ii.ui.Field
 import com.foobnix.ii.ui.FilledPill
 import com.foobnix.ii.ui.GroupHeader
 import com.foobnix.ii.ui.Hint
@@ -154,10 +163,7 @@ object ReaderSettingsUi {
                     val edit = activity.findViewById<View>(R.id.editTop2)
                     if (edit != null) closeThen { edit.performClick() }
                 },
-                onGoToPage = {
-                    val pages = activity.findViewById<View>(R.id.thumbnail)
-                    if (pages != null) closeThen { pages.performClick() }
-                },
+                onGoToPage = { closeThen { showGoToPage(activity, controller, onRefresh) } },
                 onLayout = {
                     val gear = activity.findViewById<View>(R.id.bookPref)
                         ?: activity.findViewById<View>(R.id.prefTop)
@@ -199,6 +205,59 @@ object ReaderSettingsUi {
         if (activity == null || controller == null) return
         show(activity) { close, _ ->
             TtsPanel(activity = activity, controller = controller, anchor = anchor, onClose = { close() })
+        }
+    }
+
+    @JvmStatic
+    fun showGoToPage(activity: Activity?, controller: DocumentController?, onDone: Runnable? = null) {
+        if (activity == null || controller == null) return
+        showCompact(activity) { close, _ ->
+            GoToPageCard(
+                count = controller.pageCount.coerceAtLeast(1),
+                startPage = controller.curentPageFirst1.coerceIn(1, controller.pageCount.coerceAtLeast(1)),
+                onGo = { p ->
+                    close()
+                    try { controller.onGoToPage(p) } catch (_: Throwable) {}
+                    try { onDone?.run() } catch (_: Throwable) {}
+                },
+                onClose = { close() },
+            )
+        }
+    }
+
+    @JvmStatic
+    fun showReaderMenu(activity: Activity?, controller: DocumentController?, onRefresh: Runnable?) {
+        if (activity == null || controller == null) return
+        showCompact(activity) { close, _ ->
+            fun after(action: () -> Unit) {
+                close()
+                activity.window?.decorView?.post { try { action() } catch (_: Throwable) {} }
+            }
+            ReaderMenuCard(
+                title = try { controller.title ?: controller.currentBook?.name ?: "Book" } catch (_: Throwable) { "Book" },
+                playing = try { com.foobnix.tts.TTSEngine.get().isPlaying() } catch (_: Throwable) { false },
+                onGoToPage = { after { showGoToPage(activity, controller, onRefresh) } },
+                onContents = { after { activity.findViewById<View>(R.id.onDocDontext)?.performClick() } },
+                onSearch = { after { activity.findViewById<View>(R.id.onShowSearch)?.performClick() } },
+                onBookmarks = { after { activity.findViewById<View>(R.id.onBookmarks)?.performClick() } },
+                onReadAloud = { after { try { TTSService.playPause(activity, controller) } catch (_: Throwable) {} } },
+                onSpeechSettings = { after { showTts(activity, controller, null) } },
+                onLayout = {
+                    val gear = activity.findViewById<View>(R.id.bookPref) ?: activity.findViewById<View>(R.id.prefTop)
+                    if (gear != null) after {
+                        val horizontal = activity as? HorizontalViewActivity
+                        if (horizontal != null) horizontal.showLayoutMenu(gear) else controller.ui?.onModeChangeClick?.onClick(gear)
+                    }
+                },
+                onSwitchMode = { after { try { com.foobnix.pdf.info.ExtUtils.switchReadingMode(activity, controller) } catch (_: Throwable) {} } },
+                onOpenWith = { after { try { com.foobnix.pdf.info.ExtUtils.openWith(activity, controller.currentBook) } catch (_: Throwable) {} } },
+                onShare = { after { try { com.foobnix.pdf.info.ExtUtils.sendFileTo(activity, controller.currentBook) } catch (_: Throwable) {} } },
+                onCloseBook = { after {
+                    val b = activity.findViewById<View>(R.id.bookClose) ?: activity.findViewById<View>(R.id.close)
+                    if (b != null) b.performClick() else try { controller.closeActivity() } catch (_: Throwable) {}
+                } },
+                onClose = { close() },
+            )
         }
     }
 
@@ -425,9 +484,14 @@ private fun ReaderQuickSettingsCard(
     var screenOrientation by remember { mutableIntStateOf(st.orientation) }
     val fontSize = remember { mutableFloatStateOf(runCatching { css.fontSize(foliate) }.getOrDefault(17).toFloat().coerceIn(10f, 40f)) }
     val lineHeight = remember { mutableFloatStateOf(runCatching { css.lineHeight(foliate) }.getOrDefault(15).toFloat().coerceIn(10f, 30f)) }
+    val fontWeight = remember { mutableFloatStateOf(runCatching { css.fontWeight }.getOrDefault(400).toFloat().coerceIn(300f, 800f)) }
+    val letterSpacing = remember { mutableFloatStateOf(runCatching { css.letterSpacing }.getOrDefault(0).toFloat().coerceIn(-20f, 100f)) }
+    val wordSpacing = remember { mutableFloatStateOf(runCatching { css.wordSpacing }.getOrDefault(0).toFloat().coerceIn(0f, 100f)) }
+    var showFonts by remember { mutableStateOf(false) }
     val contrast = remember { mutableFloatStateOf(((StudioPrefs.pageContrast - 1f) * 100f).coerceIn(0f, 100f)) }
     val imgBright = remember { mutableFloatStateOf(st.brigtnessImage.toFloat().coerceIn(-100f, 100f)) }
 
+    Box(Modifier.fillMaxWidth()) {
     Surface(
         modifier = Modifier.fillMaxWidth().heightIn(max = maxH),
         shape = RoundedCornerShape(28.dp),
@@ -579,9 +643,20 @@ private fun ReaderQuickSettingsCard(
 
                 if (isText) {
                     QuickSection("Typography") {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { showFonts = true }.padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Font family", style = MaterialTheme.typography.bodyMedium, color = cs.onSurface, fontWeight = FontWeight.SemiBold)
+                                Text(css.displayFontName ?: "Times New Roman", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            TonalPill("Change", onClick = { showFonts = true }, height = 32.dp)
+                        }
                         QuickSlider(
                             title = "Font size", value = fontSize.floatValue, valueRange = 10f..40f, steps = 29,
                             valueText = "${fontSize.floatValue.toInt()} sp",
+                            onFinished = { try { BookCSS.get().save(activity) } catch (_: Throwable) {} },
                         ) { v ->
                             fontSize.floatValue = v
                             css.setFontSize(foliate, v.toInt()); css.setFontSize(!foliate, v.toInt()); changedLayout = true
@@ -593,6 +668,36 @@ private fun ReaderQuickSettingsCard(
                             lineHeight.floatValue = v
                             css.setLineHeight(foliate, v.toInt()); css.lineHeight12 = v.toInt(); changedLayout = true
                         }
+                        QuickSlider(
+                            title = "Font weight", value = fontWeight.floatValue, valueRange = 300f..800f, steps = 4,
+                            valueText = css.fontWeight.toString(),
+                        ) { v ->
+                            fontWeight.floatValue = v
+                            css.fontWeight = (Math.round(v / 100f) * 100).coerceIn(100, 900)
+                            changedLayout = true
+                        }
+                        QuickSlider(
+                            title = "Letter spacing", value = letterSpacing.floatValue, valueRange = -20f..100f, steps = 11,
+                            valueText = String.format(java.util.Locale.US, "%+.2fem", letterSpacing.floatValue / 100f),
+                        ) { v ->
+                            letterSpacing.floatValue = v; css.letterSpacing = v.toInt(); changedLayout = true
+                        }
+                        QuickSlider(
+                            title = "Word spacing", value = wordSpacing.floatValue, valueRange = 0f..100f, steps = 9,
+                            valueText = String.format(java.util.Locale.US, "+%.2fem", wordSpacing.floatValue / 100f),
+                        ) { v ->
+                            wordSpacing.floatValue = v; css.wordSpacing = v.toInt(); changedLayout = true
+                        }
+                        Text("Text alignment", style = MaterialTheme.typography.bodyMedium, color = cs.onSurface, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+                        ChoicePills(
+                            options = listOf("Justify", "Left", "Right", "Center"),
+                            selectedIndex = listOf(BookCSS.TEXT_ALIGN_JUSTIFY, BookCSS.TEXT_ALIGN_LEFT, BookCSS.TEXT_ALIGN_RIGHT, BookCSS.TEXT_ALIGN_CENTER).indexOf(css.textAlign).coerceAtLeast(0),
+                            onSelect = { idx ->
+                                css.textAlign = listOf(BookCSS.TEXT_ALIGN_JUSTIFY, BookCSS.TEXT_ALIGN_LEFT, BookCSS.TEXT_ALIGN_RIGHT, BookCSS.TEXT_ALIGN_CENTER)[idx]
+                                changedLayout = true
+                            },
+                            columns = 4,
+                        )
                     }
                 }
 
@@ -640,6 +745,29 @@ private fun ReaderQuickSettingsCard(
                 height = 46.dp,
             )
         }
+    }
+    if (showFonts) {
+        val packs = remember { runCatching { css.allFontsPacks }.getOrDefault(emptyList()) }
+        AlertDialog(
+            onDismissRequest = { showFonts = false },
+            title = { Text("Font family") },
+            text = {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(20.dp)) {
+                    LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                        items(packs.size) { idx ->
+                            val pack = packs[idx]
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    css.resetAll(pack); changedLayout = true; showFonts = false
+                                }.padding(horizontal = 16.dp, vertical = 12.dp),
+                            ) { Text(pack.dispalyName, style = MaterialTheme.typography.bodyLarge) }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showFonts = false }) { Text("Close") } },
+        )
+    }
     }
 }
 
@@ -691,7 +819,9 @@ private fun ReaderSettingsPanel(
 
         val fontSize = remember { mutableFloatStateOf(runCatching { css.fontSize(foliate) }.getOrDefault(17).toFloat()) }
         val lineHeight = remember { mutableFloatStateOf(runCatching { css.lineHeight(foliate) }.getOrDefault(15).toFloat()) }
+        val fontWeight = remember { mutableFloatStateOf(runCatching { css.fontWeight }.getOrDefault(400).toFloat()) }
         val letterSpacing = remember { mutableFloatStateOf(runCatching { css.letterSpacing }.getOrDefault(0).toFloat()) }
+        val wordSpacing = remember { mutableFloatStateOf(runCatching { css.wordSpacing }.getOrDefault(0).toFloat()) }
         val marginL = remember { mutableFloatStateOf(runCatching { css.marginLeft(foliate) }.getOrDefault(10).toFloat()) }
         val marginR = remember { mutableFloatStateOf(runCatching { css.marginRight(foliate) }.getOrDefault(10).toFloat()) }
         val marginT = remember { mutableFloatStateOf(runCatching { css.marginTop(foliate) }.getOrDefault(9).toFloat()) }
@@ -745,10 +875,31 @@ private fun ReaderSettingsPanel(
                 }
                 item {
                     BigSlider(
+                        title = "Font weight", value = fontWeight.floatValue, valueRange = 300f..800f, steps = 4,
+                        icon = Icons.Rounded.MenuBook,
+                        summary = "Body text weight (300 light … 800 extra bold).",
+                        onValueChange = { v ->
+                            fontWeight.floatValue = v
+                            css.fontWeight = (Math.round(v / 100f) * 100).coerceIn(100, 900)
+                            changedLayout = true
+                        },
+                        trailingValue = css.fontWeight.toString(),
+                    )
+                }
+                item {
+                    BigSlider(
                         title = "Letter spacing", value = letterSpacing.floatValue, valueRange = -20f..100f, steps = 11,
                         icon = Icons.Rounded.MenuBook,
                         onValueChange = { v -> letterSpacing.floatValue = v; css.letterSpacing = v.toInt(); changedLayout = true },
                         trailingValue = String.format(java.util.Locale.US, "%+.2fem", letterSpacing.floatValue / 100f),
+                    )
+                }
+                item {
+                    BigSlider(
+                        title = "Word spacing", value = wordSpacing.floatValue, valueRange = 0f..100f, steps = 9,
+                        icon = Icons.Rounded.MenuBook,
+                        onValueChange = { v -> wordSpacing.floatValue = v; css.wordSpacing = v.toInt(); changedLayout = true },
+                        trailingValue = String.format(java.util.Locale.US, "+%.2fem", wordSpacing.floatValue / 100f),
                     )
                 }
                 item {
@@ -960,6 +1111,8 @@ private fun TtsPanel(activity: Activity, controller: DocumentController, anchor:
     val ctx = LocalContext.current
     val st = AppState.get()
     var speed by remember { mutableFloatStateOf(st.ttsSpeed) }
+    var pitch by remember { mutableFloatStateOf(st.ttsPitch) }
+    var engineMode by remember { mutableIntStateOf(if (StudioPrefs.ttsEngine == "system") 1 else 0) }
     var pauseMs by remember { mutableFloatStateOf(st.ttsPauseDuration.toFloat()) }
     var highlight by remember { mutableStateOf(st.isTTSHighlightReading) }
     var buttons by remember { mutableStateOf(st.isShowTtsPageControls) }
@@ -969,26 +1122,53 @@ private fun TtsPanel(activity: Activity, controller: DocumentController, anchor:
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        ToolScaffold(title = "Speech", subtitle = "Text-to-speech · Gradium Phonon (xn-ptts), offline", onBack = onClose) {
+        ToolScaffold(title = "Speech", subtitle = "Text-to-speech · Phonon offline or system TTS", onBack = onClose) {
+            item { GroupHeader("Speech engine") }
             item {
-                CardGroup {
-                    ToolRow(
-                        title = "Phonon voice",
-                        summary = com.foobnix.ii.core.PhononModels.displayName(selected),
-                        icon = Icons.Rounded.RecordVoiceOver,
-                        onClick = { showVoices = true },
-                        trailing = { TonalPill("Choose") },
-                    )
-                }
+                ChoicePills(
+                    options = listOf("Phonon (offline neural)", "System TTS (Google / Android)"),
+                    selectedIndex = engineMode,
+                    onSelect = { idx ->
+                        engineMode = idx
+                        StudioPrefs.ttsEngine = if (idx == 1) "system" else "phonon"
+                        st.ttsSpeed = speed; st.ttsPitch = pitch
+                        try { Speaker.stop() } catch (_: Throwable) {}
+                        if (idx == 0) try { com.foobnix.ii.core.PhononEngine.warmup(null, speed) } catch (_: Throwable) {}
+                    },
+                    columns = 2,
+                )
             }
-            item { Hint("Phonon 40m models for Arabic, German and English run on-device in the official phonon-tts WebAssembly runtime. Download models and set your Hugging Face Read token in Settings → Phonon TTS.") }
+            if (engineMode == 0) {
+                item {
+                    CardGroup {
+                        ToolRow(
+                            title = "Phonon voice",
+                            summary = com.foobnix.ii.core.PhononModels.displayName(selected),
+                            icon = Icons.Rounded.RecordVoiceOver,
+                            onClick = { showVoices = true },
+                            trailing = { TonalPill("Choose") },
+                        )
+                    }
+                }
+                item { Hint("Phonon 40m models for Arabic, German and English run on-device in the official phonon-tts WebAssembly runtime. Download models and set your Hugging Face Read token in Settings → Phonon TTS.") }
+            } else {
+                item { Hint("Using the system TTS engine installed on Android/Google. Set its speech rate and pitch here; Phonon models are not needed for this engine.") }
+            }
             item {
                 BigSlider(
                     title = "Speed", value = speed, valueRange = 0.5f..2.5f, steps = 19,
                     icon = Icons.Rounded.RecordVoiceOver,
                     onValueChange = { v -> speed = v; st.ttsSpeed = v; StudioPrefs.ttsRate = v },
-                    onFinished = { try { com.foobnix.ii.core.PhononEngine.warmup(null, speed) } catch (_: Throwable) {} },
+                    onFinished = { if (StudioPrefs.ttsEngine == "phonon") try { com.foobnix.ii.core.PhononEngine.warmup(null, speed) } catch (_: Throwable) {} },
                     trailingValue = String.format(java.util.Locale.US, "%.2f×", speed),
+                )
+            }
+            item {
+                BigSlider(
+                    title = "Pitch", value = pitch, valueRange = 0.5f..2.0f, steps = 14,
+                    icon = Icons.Rounded.Tune,
+                    onValueChange = { v -> pitch = v; st.ttsPitch = v; StudioPrefs.ttsPitch = v },
+                    trailingValue = String.format(java.util.Locale.US, "%.2f×", pitch),
                 )
             }
             item {
@@ -1088,6 +1268,114 @@ private fun TtsPanel(activity: Activity, controller: DocumentController, anchor:
                 },
                 confirmButton = { TextButton(onClick = { showVoices = false }) { Text("Close") } },
             )
+        }
+    }
+}
+
+
+@Composable
+private fun GoToPageCard(count: Int, startPage: Int, onGo: (Int) -> Unit, onClose: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    var text by remember { mutableStateOf(startPage.toString()) }
+    var slider by remember { mutableFloatStateOf(startPage.toFloat()) }
+    val maxH = (LocalConfiguration.current.screenHeightDp * 0.78f).dp
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(8.dp).heightIn(max = maxH),
+        shape = RoundedCornerShape(28.dp),
+        color = cs.surfaceContainerHigh,
+        shadowElevation = 12.dp,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Go to page", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = cs.onSurface)
+            Text("$count page${if (count == 1) "" else "s"} in this book", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) {
+                    Field("Page number", text, { v ->
+                        val digits = v.filter { it.isDigit() }.take(7)
+                        text = digits
+                        digits.toIntOrNull()?.let { slider = it.coerceIn(1, count).toFloat() }
+                    }, singleLine = true)
+                }
+                Text("/ $count", style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant)
+            }
+            Slider(
+                value = slider.coerceIn(1f, count.toFloat()),
+                onValueChange = { v ->
+                    slider = v
+                    text = v.toInt().coerceIn(1, count).toString()
+                },
+                valueRange = 1f..count.toFloat(),
+                steps = if (count > 2) (count - 2).coerceAtMost(99) else 0,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TonalPill("Cancel", onClick = onClose, modifier = Modifier.weight(1f), height = 44.dp)
+                FilledPill("Go to page", onClick = {
+                    val p = text.toIntOrNull()?.coerceIn(1, count) ?: slider.toInt().coerceIn(1, count)
+                    onGo(p)
+                }, icon = Icons.Rounded.Description, modifier = Modifier.weight(1f), height = 44.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReaderMenuCard(
+    title: String,
+    playing: Boolean,
+    onGoToPage: () -> Unit,
+    onContents: () -> Unit,
+    onSearch: () -> Unit,
+    onBookmarks: () -> Unit,
+    onReadAloud: () -> Unit,
+    onSpeechSettings: () -> Unit,
+    onLayout: () -> Unit,
+    onSwitchMode: () -> Unit,
+    onOpenWith: () -> Unit,
+    onShare: () -> Unit,
+    onCloseBook: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val maxH = (LocalConfiguration.current.screenHeightDp * 0.8f).dp
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(8.dp).heightIn(max = maxH),
+        shape = RoundedCornerShape(30.dp),
+        color = cs.surfaceContainerHigh,
+        shadowElevation = 12.dp,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Book menu", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = cs.onSurface)
+                    Text(title, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = cs.onSurfaceVariant) }
+            }
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                CardGroup {
+                    ToolRow(title = "Go to page", summary = "Jump to a page with the Material You page picker", icon = Icons.Rounded.Description, tint = Tint.PRIMARY, onClick = onGoToPage)
+                    ToolRow(title = "Contents", summary = "Table of contents and chapters", icon = Icons.Rounded.MenuBook, onClick = onContents)
+                    ToolRow(title = "Search in book", summary = "Find text on this book", icon = Icons.Rounded.Search, onClick = onSearch)
+                    ToolRow(title = "Bookmarks", summary = "Bookmarks & annotations", icon = Icons.Rounded.Bookmark, onClick = onBookmarks)
+                }
+                CardGroup {
+                    ToolRow(
+                        title = if (playing) "Pause reading aloud" else "Read aloud",
+                        summary = if (playing) "Pause or resume Phonon / system TTS" else "Start reading this page aloud",
+                        icon = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        tint = Tint.PRIMARY,
+                        onClick = onReadAloud,
+                    )
+                    ToolRow(title = "Speech settings", summary = "Engine, voice, speed, pitch, playback controls", icon = Icons.Rounded.RecordVoiceOver, onClick = onSpeechSettings)
+                    ToolRow(title = "Page layout & effects", summary = "Page mode, crop, margins and page effects", icon = Icons.Rounded.AspectRatio, onClick = onLayout)
+                }
+                CardGroup {
+                    ToolRow(title = "Switch reading mode", summary = "Switch between paged and vertical scroll", icon = Icons.Rounded.SwapVert, onClick = onSwitchMode)
+                    ToolRow(title = "Open with…", summary = "Open this book in another app", icon = Icons.Rounded.MoreHoriz, onClick = onOpenWith)
+                    ToolRow(title = "Share book", summary = "Send or share the book file", icon = Icons.Rounded.Share, onClick = onShare)
+                    ToolRow(title = "Close book", summary = "Return to the library", icon = Icons.Rounded.Close, tint = Tint.SECONDARY, onClick = onCloseBook)
+                }
+            }
         }
     }
 }

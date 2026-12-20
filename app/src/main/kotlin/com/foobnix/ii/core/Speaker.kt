@@ -1,6 +1,7 @@
 package com.foobnix.ii.core
 
 import com.foobnix.ii.data.StudioPrefs
+import com.foobnix.tts.TTSEngine
 
 /** Small helper to pronounce a word or sentence with Phonon. */
 object Speaker {
@@ -8,9 +9,12 @@ object Speaker {
     @JvmOverloads
     fun speak(text: String, lang: String = "auto") {
         if (text.isBlank()) return
-        val resolved = when {
-            lang == "ar" || lang == "de" || lang == "en" -> lang
-            else -> PhononModels.resolveLang(text) ?: "en"
+        if (StudioPrefs.ttsEngine == "system") {
+            try {
+                TTSEngine.get().stop()
+                TTSEngine.get().speek(text)
+            } catch (_: Throwable) {}
+            return
         }
         LocalTts.speak(
             arrayOf(text), 0, StudioPrefs.ttsRate,
@@ -26,6 +30,7 @@ object Speaker {
     @JvmStatic
     fun stop() {
         LocalTts.stop()
+        try { TTSEngine.get().stop() } catch (_: Throwable) {}
     }
 
     @JvmStatic
