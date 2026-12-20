@@ -111,6 +111,8 @@ public class PageImaveView extends View {
             final float dy = yy - y;
 
             imageMatrix().postTranslate(dx, dy);
+            // A fling must not carry the page past its borders while zoom is locked to margins.
+            clampLockZoom(false);
             y = yy;
             x = xx;
             invalidate();
@@ -458,6 +460,7 @@ public class PageImaveView extends View {
         LOG.d("MMM SCALE", mScale);
 
         PageImageState.get().isAutoFit = false;
+        clampLockZoom();
         invalidateAndMsg();
 
     }
@@ -1928,10 +1931,14 @@ public class PageImaveView extends View {
      * the reader cannot get lost on an empty canvas around a tiny page.
      */
     private void clampLockZoom() {
+        clampLockZoom(true);
+    }
+
+    private boolean clampLockZoom(final boolean notify) {
         try {
             if (!com.foobnix.ii.data.StudioPrefs.INSTANCE.getLockZoomToMargins()
                     || drawableWidth <= 0 || drawableHeight <= 0 || getWidth() <= 0 || getHeight() <= 0) {
-                return;
+                return false;
             }
             final float viewW = getWidth();
             final float viewH = getHeight();
@@ -1941,7 +1948,7 @@ public class PageImaveView extends View {
             m.getValues(values);
             float cur = values[Matrix.MSCALE_X];
             if (cur <= 0f) {
-                return;
+                return false;
             }
             boolean changed = false;
             if (cur < lockMin - 0.0005f) {
@@ -1964,9 +1971,13 @@ public class PageImaveView extends View {
             }
             if (changed) {
                 PageImageState.get().isAutoFit = false;
-                invalidateAndMsg();
+                if (notify) {
+                    invalidateAndMsg();
+                }
             }
+            return changed;
         } catch (Throwable ignored) {
+            return false;
         }
     }
 
@@ -1985,6 +1996,7 @@ public class PageImaveView extends View {
                     if (isFirstZoomInOut) {
                         imageMatrix().preTranslate(getWidth() / 2 - e.getX(), getHeight() / 2 - e.getY());
                         imageMatrix().postScale(2.5f, 2.5f, getWidth() / 2, getHeight() / 2);
+                        clampLockZoom();
                         isFirstZoomInOut = false;
                         prevLock = AppSP.get().isLocked;
                         AppSP.get().isLocked = false;

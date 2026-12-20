@@ -212,6 +212,27 @@ public class VerticalViewActivity extends AbstractActionActivity<VerticalViewAct
 
             @Override
             public void run() {
+                try {
+                    final String path = getIntent() != null && getIntent().getData() != null
+                            ? getIntent().getData().getPath() : null;
+                    if (path != null) {
+                        final org.ebookdroid.core.codec.CodecDocument doc =
+                                getController().getListener().getCodecDocument();
+                        new Thread(() -> {
+                            try {
+                                if (com.foobnix.ii.core.LanguageUtils.detectRtlFromCodec(path, doc)) {
+                                    runOnUiThread(() -> {
+                                        AppSP.get().isRTL = true;
+                                        com.foobnix.ii.core.LanguageUtils.applyAutoRtlTapZones();
+                                    });
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }, "librera-rtl-detect").start();
+                        com.foobnix.ii.core.OcrTextLayer.startBookPrefetchIfScanned(path);
+                    }
+                } catch (Throwable ignored) {
+                }
                 handler.postDelayed(new Runnable() {
 
                     @Override

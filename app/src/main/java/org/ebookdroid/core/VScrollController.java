@@ -59,6 +59,14 @@ public class VScrollController extends AbstractScrollController {
 
         final float zoom = getBase().getZoomModel().getZoom();
 
+        if (com.foobnix.ii.data.StudioPrefs.INSTANCE.getLockZoomToMargins()) {
+            // Keep the page edge at the viewport edge: no empty canvas around the PDF while
+            // locked to margins. At zoom 1 the page fits the width, so horizontal scroll is 0.
+            final int right = Math.max(0, Math.round(width * zoom) - width);
+            final int bottom = lpo != null ? Math.max(0, Math.round(lpo.getBounds(zoom).bottom) - height) : 0;
+            return new Rect(0, 0, right, bottom);
+        }
+
         final int bottom = lpo != null ? (int) lpo.getBounds(zoom).bottom - height + 120 : 0;
 
         int right = (int) (width * zoom) - 120;

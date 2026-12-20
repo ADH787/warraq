@@ -412,8 +412,17 @@ private fun QuickSlider(
 @Composable
 private fun QuickSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit, summary: String? = null) {
     val cs = MaterialTheme.colorScheme
+    // Keep the toggle in Compose state: the preference behind it is a plain Java/SharedPreferences
+    // field whose write does not schedule a recomposition.
+    var value by remember(checked) { mutableStateOf(checked) }
+    val change: (Boolean) -> Unit = { next ->
+        if (next != value) {
+            value = next
+            onChange(next)
+        }
+    }
     Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 5.dp),
+        Modifier.fillMaxWidth().clickable { change(!value) }.padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -424,8 +433,8 @@ private fun QuickSwitch(title: String, checked: Boolean, onChange: (Boolean) -> 
         }
         Spacer(Modifier.width(8.dp))
         Switch(
-            checked = checked,
-            onCheckedChange = onChange,
+            checked = value,
+            onCheckedChange = change,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = cs.onPrimary,
                 checkedTrackColor = cs.primary,

@@ -61,6 +61,12 @@ public class HScrollController extends AbstractScrollController {
         final Page lpo = model.getLastPageObject();
         final float zoom = getBase().getZoomModel().getZoom();
 
+        if (com.foobnix.ii.data.StudioPrefs.INSTANCE.getLockZoomToMargins()) {
+            final int right = lpo != null ? Math.max(0, (int) lpo.getBounds(zoom).right - width) : 0;
+            final int bottom = Math.max(0, Math.round(height * zoom) - height);
+            return new Rect(0, 0, right, bottom);
+        }
+
         final int right = lpo != null ? (int) lpo.getBounds(zoom).right - width : 0;
         final int bottom = (int) (height * zoom) - height;
 

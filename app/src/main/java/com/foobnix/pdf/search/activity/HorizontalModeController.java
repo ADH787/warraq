@@ -240,6 +240,17 @@ public abstract class HorizontalModeController extends DocumentController {
             }
         }
 
+        // Metadata alone often mislabels Arabic PDFs; detect the script from the opening text.
+        try {
+            com.foobnix.ii.core.LanguageUtils.applyAutoRtlFromCodec(bookPath, codeDocument);
+        } catch (Throwable ignored) {
+        }
+        // A scanned PDF is OCRed over the whole book as soon as it opens, in the background.
+        try {
+            com.foobnix.ii.core.OcrTextLayer.startBookPrefetchIfScanned(bookPath);
+        } catch (Throwable ignored) {
+        }
+
     }
 
     public static String getTempTitle(Activity a) {

@@ -350,7 +350,7 @@ public class AppState {
     public static int COLOR_BLACK = Color.BLACK;
     public static int COLOR_BLACK_2 = Color.parseColor("#3a3a3a");
     public static int COLOR_DAY_FG = Color.parseColor("#F2F2F2");
-    public static int COLOR_NIGHT_FG = Color.parseColor("#0B0B0B");
+    public static int COLOR_NIGHT_FG = Color.BLACK;
     public static int WIDGET_LIST = 1;
     public static int WIDGET_GRID = 2;
     public static int EDIT_NONE = 0;
@@ -613,7 +613,7 @@ public class AppState {
     @IgnoreHashCode public boolean isUseVolumeKeys = true;
     @IgnoreHashCode public boolean isFastBookmarkByTTS = false;
     @IgnoreHashCode public boolean isShowTtsPageControls = true;
-    @IgnoreHashCode public boolean isReverseKeys = Dips.isSmallScreen();
+    @IgnoreHashCode public boolean isReverseKeys = true;
     @IgnoreHashCode public boolean isVisibleSorting = true;
     @IgnoreHashCode public boolean isShowBookmarsPanelInMusicMode = true;
     @IgnoreHashCode public boolean isShowBookmarsPanelInScrollMode = false;
@@ -707,7 +707,7 @@ public class AppState {
     @IgnoreHashCode public boolean isRememberDictionary;
     public String fromLang = "en";
     public String toLang = Urls.getLangCode();
-    @IgnoreHashCode public int orientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR;
+    @IgnoreHashCode public int orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     public int previousLibraryMode = MODE_GRID;
     public int libraryMode = MODE_GRID;
     public int broseMode = MODE_LIST;

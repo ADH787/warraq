@@ -445,7 +445,11 @@ public class MagicHelper {
     }
 
     public static int getForegroundColor() {
-        return AppState.get().isDayNotInvert ? AppState.get().colorDayForeground : AppState.get().colorNigthForeground;
+        // Night pages keep their Sepia background; the letterbox around a PDF is pitch black.
+        if (!AppState.get().isDayNotInvert) {
+            return Color.BLACK;
+        }
+        return AppState.get().colorDayForeground;
     }
 
     public static float[] getHSV(int color) {

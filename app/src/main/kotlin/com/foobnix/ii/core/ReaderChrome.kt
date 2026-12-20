@@ -110,6 +110,7 @@ object ReaderChrome {
         try {
             // One-time migration to the single Sepia page palette (also run from AppProfile.init).
             PageTheme.ensureSepia(null)
+            PageTheme.ensureReaderDefaults(null)
         } catch (_: Throwable) {
         }
         try {

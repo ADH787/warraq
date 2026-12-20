@@ -255,3 +255,21 @@ install over a build with the same key).
   API (the default voice is built into the checkpoint).
 - **Home**: fresh launch now lands on the Recent tab; the Library title no longer wraps its last
   letter; native AudioTrack playback fixed and verified for Arabic, English and German.
+
+## Latest: reader defaults, zoom lock, selection sheet, quick settings, RTL/OCR and dark letterbox
+
+- **Zoom lock / gestures**: "Lock zoom to margins" is enforced on by default (one-time migration),
+  clamps paged-view pinch/fling/button zoom and pan to the page borders, and clamps scroll-mode
+  limits so no empty canvas shows around the page while locked. Follow-system orientation is the
+  default; edge brightness works on both edges with a 50 dp swipe zone by default.
+- **Selection popup**: the text-selection sheet sizes to its content instead of leaving an empty
+  band below the underline/highlight/strike/color bar.
+- **Quick settings**: switches in the reader quick-settings sheet keep local Compose state so they
+  toggle immediately without waiting for a plain Java pref recomposition.
+- **Volume keys / RTL**: Volume Down advances to the next page by default regardless of RTL/LTR
+  (Volume Up goes back); Arabic script in the file name/title/author, book metadata, opening text
+  or OCR cache is detected automatically for RTL page direction.
+- **Automatic OCR**: opening a scanned PDF starts the background whole-book OCR scan right away
+  (born-digital PDFs with embedded text are skipped) and saves every page to the per-page cache.
+- **Dark-mode PDF letterbox**: night pages keep the Sepia page background, while the area around
+  the page is now pitch black (`#000000`) in both paged and scroll modes.

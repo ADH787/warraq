@@ -1,6 +1,7 @@
 package com.foobnix.ii.core
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import com.foobnix.ii.data.StudioPrefs
 import com.foobnix.model.AppProfile
@@ -51,9 +52,48 @@ object PageTheme {
         st.colorNigthBg = NIGHT_BG
         st.colorNigthText = NIGHT_TEXT
         st.colorDayForeground = AppState.COLOR_DAY_FG
-        st.colorNigthForeground = AppState.COLOR_NIGHT_FG
+        // Dark pages keep their Sepia background; only the area around the page is pitch black.
+        st.colorNigthForeground = Color.BLACK
         st.isUseBGImageDay = false
         st.isUseBGImageNight = false
+    }
+
+    /**
+     * One-time migration for reader defaults introduced in the Material You fork:
+     * follow the system orientation (instead of locking to sensor auto-rotate), make Volume Down
+     * advance pages by default, and use a pitch-black letterbox around night pages.
+     */
+    @JvmStatic
+    fun ensureReaderDefaults(context: Context?) {
+        try {
+            if (StudioPrefs.readerDefaultsV2) return
+            StudioPrefs.readerDefaultsV2 = true
+            val st = AppState.get()
+            var changed = false
+            if (st.orientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR) {
+                st.orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                changed = true
+            }
+            if (!st.isReverseKeys) {
+                st.isReverseKeys = true
+                changed = true
+            }
+            if (st.colorNigthForeground != Color.BLACK) {
+                st.colorNigthForeground = Color.BLACK
+                changed = true
+            }
+            if (!StudioPrefs.lockZoomToMargins) {
+                StudioPrefs.lockZoomToMargins = true
+            }
+            if (changed) {
+                val ctx = context ?: try { com.foobnix.LibreraApp.context } catch (_: Throwable) { null }
+                if (ctx != null) {
+                    st.save(ctx)
+                    AppProfile.save(ctx)
+                }
+            }
+        } catch (_: Throwable) {
+        }
     }
 
     @JvmStatic fun dayBg(): Int = AppState.get().colorDayBg

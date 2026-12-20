@@ -94,6 +94,11 @@ object StudioPrefs {
         get() = sp().getBoolean("sepia_theme_initialized", false)
         set(v) = sp().edit().putBoolean("sepia_theme_initialized", v).apply()
 
+    /** One-time migration for the reader defaults (follow-system orientation, volume keys, black night letterbox). */
+    var readerDefaultsV2: Boolean
+        get() = sp().getBoolean("reader_defaults_v2", false)
+        set(v) = sp().edit().putBoolean("reader_defaults_v2", v).apply()
+
     /** Auto right-to-left page turning for Arabic books (metadata/path/title/content). */
     var autoRtlArabic: Boolean
         get() = sp().getBoolean("auto_rtl_arabic", true)
@@ -119,11 +124,11 @@ object StudioPrefs {
         set(v) = sp().edit().putBoolean("edge_brightness", v).apply()
 
     var edgeBrightnessRight: Boolean
-        get() = sp().getBoolean("edge_brightness_right", false)
+        get() = sp().getBoolean("edge_brightness_right", true)
         set(v) = sp().edit().putBoolean("edge_brightness_right", v).apply()
 
     var edgeBrightnessWidthDp: Int
-        get() = sp().getInt("edge_width_dp", 28)
+        get() = sp().getInt("edge_width_dp", 50)
         set(v) = sp().edit().putInt("edge_width_dp", v.coerceIn(12, 64)).apply()
 
     var lockZoomToMargins: Boolean

@@ -360,7 +360,7 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
         viewPager = (VerticalViewPager) findViewById(R.id.pager2);
         viewPager.setAccessibilityDelegate(new View.AccessibilityDelegate());
 
-        viewPager.setBackgroundColor(MagicHelper.getBgColor());
+        viewPager.setBackgroundColor(MagicHelper.getForegroundColor());
         viewPager.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) {
                 checkRelayoutLater();
@@ -2107,6 +2107,7 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
             IMG.clearMemoryCache();
             PageImageState.get().pagesGeneration++;
             if (viewPager != null) {
+                viewPager.setBackgroundColor(MagicHelper.getForegroundColor());
                 final int pos = viewPager.getCurrentItem();
                 reloadFragmentImage(pos);
                 EventBus.getDefault().post(new InvalidateMessage());
@@ -2133,6 +2134,7 @@ public class HorizontalViewActivity extends AdsFragmentActivity implements OpenB
             IMG.clearMemoryCache();
             PageImageState.get().pagesGeneration++;
             if (viewPager != null) {
+                viewPager.setBackgroundColor(MagicHelper.getForegroundColor());
                 // Reload the current page (and its neighbours) in place, keeping the page
                 // position and the reader's zoom/pan instead of rebuilding the adapter.
                 final int pos = viewPager.getCurrentItem();

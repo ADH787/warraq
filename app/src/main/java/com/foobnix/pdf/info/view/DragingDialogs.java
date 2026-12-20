@@ -1687,7 +1687,7 @@ public class DragingDialogs {
                                          final Runnable reloadUI,
                                          final MessageEditMark edit) {
         final boolean withAnnotation = AppsConfig.isPDF_DRAW_ENABLE() && withAnnotation1;
-        new DragingPopup(R.string.text, anchor, 300, 610) {
+        new DragingPopup(R.string.text, anchor, 300, 445) {
             @Override public View getContentView(LayoutInflater inflater) {
                 final View view = inflater.inflate(R.layout.dialog_selected_text, null, false);
                 final LinearLayout linearLayoutColor = view.findViewById(R.id.colorsLine);
@@ -2448,11 +2448,12 @@ public class DragingDialogs {
                     customsLayout.setVisibility(View.GONE);
                 }
 
+                fitHeight();
                 return view;
             }
         }.
 
-                 show("text_m4", true).
+                 show("text_m5", true).
 
                  setOnCloseListener(new Runnable() {
             @Override public void run() {

@@ -45,6 +45,7 @@ object OcrTextLayer {
     private val inFlight = ConcurrentHashMap<String, Boolean>()
     private val focusPage = ConcurrentHashMap<String, Int>()
     private val scanner = ConcurrentHashMap<String, Boolean>()
+    private val scannerCheck = ConcurrentHashMap<String, Boolean>()
     private val executor = Executors.newFixedThreadPool(2)
     private val lock = Any()
 
@@ -387,6 +388,81 @@ object OcrTextLayer {
         } catch (_: Throwable) {
         }
         return 0
+    }
+
+    /** Whether the first pages of the PDF carry a real embedded text layer (not a scan). */
+    private fun hasEmbeddedText(bookPath: String): Boolean {
+        try {
+            val core = org.ebookdroid.droids.pdfium.codec.PdfiumContext.core() ?: return true
+            val pfd = openPfd(bookPath)
+            try {
+                val doc = core.newDocument(pfd, null)
+                try {
+                    val count = doc.getPageCount()
+                    for (i in 0 until minOf(count, 2)) {
+                        val page = doc.openPage(i) ?: continue
+                        var letters = 0
+                        try {
+                            val tp = page.openTextPage() ?: continue
+                            try {
+                                val n = tp.textPageCountChars()
+                                val limit = minOf(n, 1600)
+                                for (j in 0 until limit) {
+                                    val c = tp.textPageGetUnicode(j)
+                                    if (c.isLetterOrDigit()) letters++
+                                }
+                            } finally {
+                                runCatching { tp.close() }
+                            }
+                        } finally {
+                            runCatching { page.close() }
+                        }
+                        if (letters >= 25) return true
+                    }
+                    return false
+                } finally {
+                    runCatching { doc.close() }
+                }
+            } finally {
+                runCatching { pfd.close() }
+            }
+        } catch (t: Throwable) {
+            LOG.e(t)
+            // If the text layer cannot be inspected, let the normal page-text path decide.
+            return true
+        }
+    }
+
+    /**
+     * Starts the background whole-book OCR scan as soon as a scanned PDF is opened, without
+     * waiting for the first page's text request. Born-digital PDFs with an embedded text layer
+     * are left alone so no CPU or cache is spent on them.
+     */
+    @JvmStatic
+    fun startBookPrefetchIfScanned(bookPath: String?) {
+        if (bookPath.isNullOrEmpty() || !isPdf(bookPath)) return
+        val norm = normalizePath(bookPath)
+        if (scanner.containsKey(norm) || scannerCheck.putIfAbsent(norm, true) != null) return
+        if (hasPage(bookPath, 0)) {
+            scannerCheck.remove(norm)
+            startBookPrefetch(bookPath)
+            return
+        }
+        try {
+            Thread({
+                try {
+                    if (!hasEmbeddedText(bookPath)) {
+                        startBookPrefetch(bookPath)
+                    }
+                } catch (t: Throwable) {
+                    LOG.e(t)
+                } finally {
+                    scannerCheck.remove(norm)
+                }
+            }, "librera-ocr-detect").apply { isDaemon = true }.start()
+        } catch (t: Throwable) {
+            scannerCheck.remove(norm)
+        }
     }
 
     /**

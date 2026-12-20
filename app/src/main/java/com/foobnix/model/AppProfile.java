@@ -181,6 +181,7 @@ public class AppProfile {
             com.foobnix.ii.data.StudioPrefs.INSTANCE.init(c);
             com.foobnix.ii.core.VocabStore.INSTANCE.init(c);
             com.foobnix.ii.core.PageTheme.ensureSepia(c);
+            com.foobnix.ii.core.PageTheme.ensureReaderDefaults(c);
             // Material You is the starting palette of a fresh install. An existing profile keeps
             // whatever theme colours the reader already picked; nothing is overwritten on upgrade.
             if (!com.foobnix.ii.data.StudioPrefs.INSTANCE.getMaterialInitialized()) {

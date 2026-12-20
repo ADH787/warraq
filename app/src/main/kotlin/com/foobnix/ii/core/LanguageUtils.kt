@@ -1,6 +1,7 @@
 package com.foobnix.ii.core
 
 import com.foobnix.ii.data.StudioPrefs
+import com.foobnix.model.AppSP
 import com.foobnix.ui2.AppDB
 import com.foobnix.model.AppState
 import java.util.Locale
@@ -95,31 +96,95 @@ object LanguageUtils {
     /** Language of a book from its Library metadata / title / author / path. */
     @JvmStatic
     fun bookLanguage(path: String?, title: String?, author: String?, metaLang: String?): String {
+        // Arabic script in the file name / title / author is stronger evidence than often-wrong
+        // PDF/EPUB metadata (Arabic books frequently declare "en" as their language).
+        if (hasArabic(title) || hasArabic(author) || hasArabic(path)) return "ar"
         val normalized = normalizeLang(metaLang)
         if (normalized.isNotEmpty()) return normalized
-        if (hasArabic(title) || hasArabic(author) || hasArabic(path)) return "ar"
         val d = detect(listOfNotNull(title, author).joinToString(" "))
-        if (d.isNotEmpty() && d != "en") return d
-        // For PDFs/EPUB metadata titles may be English while the file name is Arabic; already checked.
-        return normalized.ifEmpty { if (d == "en") "en" else "" }
+        if (d.isNotEmpty()) return d
+        return ""
     }
 
     @JvmStatic
     fun bookLanguage(path: String?): String {
         if (path.isNullOrEmpty()) return ""
-        return try {
+        val fromMeta = try {
             val meta = AppDB.get().getOrCreate(path)
             bookLanguage(path, meta?.title, meta?.author, meta?.lang)
         } catch (_: Throwable) {
             bookLanguage(path, null, null, null)
         }
+        if (fromMeta.isNotEmpty()) return fromMeta
+        // Cached OCR from a previous run can tell us the script of a scanned book.
+        try {
+            val ocr = OcrTextLayer.getPlainText(path, 0)
+            if (!ocr.isNullOrBlank()) {
+                val d = detect(ocr)
+                if (d.isNotEmpty()) return d
+            }
+        } catch (_: Throwable) {
+        }
+        return ""
+    }
+
+    private fun applyRtl() {
+        AppSP.get().isRTL = true
+        applyAutoRtlTapZones()
+    }
+
+    /**
+     * Whether the open codec's opening text identifies an RTL book. Samples at most the first two
+     * pages and does not mutate the reader direction itself.
+     */
+    @JvmStatic
+    fun detectRtlFromCodec(bookPath: String?, doc: org.ebookdroid.core.codec.CodecDocument?): Boolean {
+        if (bookPath.isNullOrEmpty() || !StudioPrefs.autoRtlArabic) return false
+        if (isRtlLanguage(bookLanguage(bookPath))) return true
+        if (doc == null) return false
+        try {
+            val pages = minOf(2, doc.pageCount)
+            val sample = StringBuilder()
+            for (i in 0 until pages) {
+                val page = try { doc.getPage(i) } catch (_: Throwable) { null } ?: continue
+                val words = try { page.text } catch (_: Throwable) { null }
+                if (words != null) {
+                    for (line in words) {
+                        for (w in line) sample.append(w.w).append(' ')
+                    }
+                }
+                if (sample.length > 4000) break
+            }
+            return isRtlLanguage(detect(sample.toString()))
+        } catch (_: Throwable) {
+            return false
+        }
+    }
+
+    /**
+     * Re-checks the book once the codec is open and sets RTL page direction when the opening text
+     * is Arabic. Use [detectRtlFromCodec] instead when sampling off the UI thread.
+     */
+    @JvmStatic
+    fun applyAutoRtlFromCodec(bookPath: String?, doc: org.ebookdroid.core.codec.CodecDocument?): Boolean {
+        if (detectRtlFromCodec(bookPath, doc)) {
+            applyRtl()
+            return true
+        }
+        return false
     }
 
     /** True when auto-RTL is enabled and the book is Arabic (or another RTL language). */
     @JvmStatic
     fun shouldAutoRtl(path: String?): Boolean {
         if (path.isNullOrEmpty() || !StudioPrefs.autoRtlArabic) return false
-        return isRtlLanguage(bookLanguage(path))
+        if (isRtlLanguage(bookLanguage(path))) return true
+        try {
+            val ocr = OcrTextLayer.getPlainText(path, 0)
+            if (!ocr.isNullOrBlank() && isRtlLanguage(detect(ocr))) return true
+        } catch (_: Throwable) {
+        }
+        return false
     }
 
     @JvmStatic

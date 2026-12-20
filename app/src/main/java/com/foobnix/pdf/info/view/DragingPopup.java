@@ -10,6 +10,7 @@ import android.view.GestureDetector;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.View.OnClickListener;
 import android.view.View.OnTouchListener;
 import android.widget.FrameLayout;
@@ -55,6 +56,7 @@ public abstract class DragingPopup {
     private int width;
     private int heigth;
     private Runnable onCloseListener;
+    private boolean fitHeight = false;
 
     Runnable closeRunnable = new Runnable() {
 
@@ -281,6 +283,72 @@ public abstract class DragingPopup {
         popupView.requestLayout();
     }
 
+    /** Shrinks the dialog to its content when it would otherwise leave an empty band at the bottom. */
+    public DragingPopup fitHeight() {
+        this.fitHeight = true;
+        return this;
+    }
+
+    private void fitHeightToContent() {
+        popupContent.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                       int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                if (right - left <= 0 || bottom - top <= 0) {
+                    return;
+                }
+                if (shrinkToContentHeight()) {
+                    popupContent.removeOnLayoutChangeListener(this);
+                }
+            }
+        });
+        final Runnable fit = new Runnable() {
+            @Override
+            public void run() {
+                shrinkToContentHeight();
+            }
+        };
+        popupView.post(fit);
+        popupView.postDelayed(fit, 160);
+    }
+
+    private boolean shrinkToContentHeight() {
+        try {
+            final View content = popupContent.getChildAt(0);
+            if (content == null) {
+                return false;
+            }
+            int natural;
+            if (content instanceof android.widget.ScrollView
+                    && ((android.widget.ScrollView) content).getChildCount() > 0) {
+                final View inner = ((android.widget.ScrollView) content).getChildAt(0);
+                natural = inner.getHeight() + content.getPaddingTop() + content.getPaddingBottom();
+            } else {
+                natural = content.getHeight();
+            }
+            final int viewport = popupContent.getHeight();
+            final ViewGroup.LayoutParams lp = popupView.getLayoutParams();
+            if (natural <= 0 || viewport <= 0 || lp == null) {
+                return false;
+            }
+            final int excess = viewport - natural;
+            if (excess <= 0) {
+                return false;
+            }
+            final int minHeight = Dips.dpToPx(140);
+            final int target = Math.max(minHeight, lp.height - excess);
+            if (target >= lp.height) {
+                return false;
+            }
+            lp.height = target;
+            popupView.requestLayout();
+            return true;
+        } catch (Exception e) {
+            LOG.e(e);
+            return false;
+        }
+    }
+
     public abstract View getContentView(LayoutInflater inflater);
 
     public DragingPopup show(String tag) {
@@ -425,6 +493,9 @@ public abstract class DragingPopup {
             }
         });
         initState();
+        if (fitHeight) {
+            fitHeightToContent();
+        }
 
         View right = popupView.findViewById(R.id.rigth);
         right.setOnTouchListener(new OnTouchListener() {
